@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#152d29">
+  <title>折汞 · 聚合读源工作台</title>
+  <link rel="stylesheet" href="/board.css">
+</head>
+<body>
+  <header class="masthead">
+    <div class="identity"><span class="mark" aria-hidden="true">◐</span><span>折汞 <small>聚合读源工作台</small></span></div>
+    <button id="refresh" class="quiet">刷新</button>
+  </header>
+  <main>
+    <section class="sources" aria-label="读源与水位">
+      <div class="source"><span>原始账 · 接收水位</span><strong id="source-water">–</strong><small id="sent-water">发放水位 —</small></div>
+      <div class="source"><span>滚算账 · 应用水位</span><strong id="rollup-water">–</strong><small id="lag">应用差额 —</small></div>
+      <div class="source route"><span>当前读源</span><strong id="lane">–</strong><small id="epoch">读路代次 —</small></div>
+    </section>
+    <p id="notice" class="notice" role="status" aria-live="polite"></p>
+    <div class="workbench">
+      <section class="traces">
+        <div class="section-top"><h1>分钟时带</h1><span id="sample-note">时间统一使用 UTC</span></div>
+        <form id="query" class="query">
+          <label>起始时间 <input type="datetime-local" name="start" required step="60" value="2026-01-01T00:00"></label>
+          <label>结束时间 <input type="datetime-local" name="end" required step="60" value="2026-01-01T00:08"></label>
+          <label>采样区 <input name="area" placeholder="全部" maxlength="72"></label>
+          <label>固定水位 <input type="number" name="at" min="0" placeholder="随读源"></label>
+          <button>查询</button>
+        </form>
+        <div id="bars" class="bars" aria-hidden="true"></div>
+        <div class="scroll"><table><caption id="waterline">等待读取</caption><thead><tr><th>分钟</th><th>采样区</th><th>有效样本</th><th>单位合计</th></tr></thead><tbody id="rows"></tbody></table></div>
+      </section>
+      <aside>
+        <section class="operation" aria-labelledby="handoff-heading">
+          <h2 id="handoff-heading">读源交接</h2>
+          <p id="proof">还没有核验记录</p>
+          <div class="action-row"><button id="prove">核对共同水位</button><button class="quiet" id="switch" disabled>换接读源</button></div>
+          <form id="reload" class="reload">
+            <label>读请求调试延时（毫秒） <input type="number" name="query_delay_ms" min="0" max="500" required></label>
+            <label>核验允许落后（条） <input type="number" name="max_lag" min="0" max="32" required></label>
+            <label class="toggle"><input type="checkbox" name="hold">暂缓滚算应用</label>
+            <button class="quiet">热重载</button>
+          </form>
+        </section>
+        <section class="operation activity"><h2>值班记录</h2><ol id="timeline"></ol></section>
+      </aside>
+      <section class="traces entry">
+        <div class="section-top"><h2>登记采样修订</h2><button id="sample" class="quiet" type="button">填入演示采样</button></div>
+        <form id="revision" class="query">
+          <label>采样标识 <input name="sample" maxlength="72" required></label>
+          <label>重投令牌 <input name="token" maxlength="72" required></label>
+          <label>基于修订 <input type="number" name="expect" min="0" required value="0"></label>
+          <label>采样区 <input name="area" maxlength="72" required></label>
+          <label>采样时间（UTC） <input name="second" type="datetime-local" step="1" required></label>
+          <label>单位数 <input name="units" type="number" min="-1000000" max="1000000" value="25"></label>
+          <label class="toggle"><input type="checkbox" name="withdraw">撤回样本</label>
+          <button>写入</button>
+        </form>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="/board.js"></script>
+</body>
+</html>

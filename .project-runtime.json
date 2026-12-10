@@ -1,0 +1,75 @@
+{
+  "language": "HTML + Python",
+  "project_shape": "fullstack",
+  "source_extensions": [
+    ".py",
+    ".html",
+    ".css",
+    ".js",
+    ".sql"
+  ],
+  "testing": "deferred",
+  "build_command": "python3 -m compileall -q fold exercise && docker compose config --quiet && docker compose up -d --build --wait api publisher calculator",
+  "workflow_checks": [
+    {
+      "workflow_id": "receive",
+      "command": "docker compose run --rm -T --no-deps load python -m exercise.probes retry"
+    },
+    {
+      "workflow_id": "resend",
+      "command": "docker compose run --rm -T --no-deps load python -m exercise.probes retry reuse"
+    },
+    {
+      "workflow_id": "guard",
+      "command": "docker compose run --rm -T --no-deps load python -m exercise.probes stale"
+    },
+    {
+      "workflow_id": "move",
+      "command": "docker compose run --rm -T --no-deps load python -m exercise.probes snapshots"
+    },
+    {
+      "workflow_id": "withdraw",
+      "command": "docker compose run --rm -T --no-deps load python -m exercise.probes snapshots"
+    },
+    {
+      "workflow_id": "history",
+      "command": "docker compose run --rm -T --no-deps load python -m exercise.probes sample_revisions"
+    },
+    {
+      "workflow_id": "publish",
+      "command": "docker compose run --rm -T --no-deps load python -m exercise.probes sent applied"
+    },
+    {
+      "workflow_id": "reapply",
+      "command": "docker compose run --rm -T --no-deps load python -m exercise.probes duplicates_before duplicates_after"
+    },
+    {
+      "workflow_id": "fence",
+      "command": "docker compose run --rm -T --no-deps load python -m exercise.probes unavailable comparable"
+    },
+    {
+      "workflow_id": "proof",
+      "command": "docker compose run --rm -T --no-deps load python -m exercise.probes pending comparable"
+    },
+    {
+      "workflow_id": "switch_guard",
+      "command": "docker compose run --rm -T --no-deps load python -m exercise.probes blocked"
+    },
+    {
+      "workflow_id": "switch",
+      "command": "docker compose run --rm -T --no-deps load python -m exercise.run"
+    },
+    {
+      "workflow_id": "reload",
+      "command": "docker compose run --rm -T --no-deps load python -m exercise.run"
+    },
+    {
+      "workflow_id": "pin",
+      "command": "docker compose run --rm -T --no-deps load python -m exercise.run"
+    },
+    {
+      "workflow_id": "pause",
+      "command": "docker compose run --rm -T --no-deps load python -m exercise.probes pending sent applied comparable"
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+x-python: &python
+  build: .
+  image: mercury-fold:local
+  environment:
+    MF_JOURNAL: postgresql://fold:local-fold@journal/fold
+    MF_ROLLUP: postgresql://fold:local-fold@rollup/fold
+    MF_REDIS: redis://bus:6379/0
+x-db: &db
+  image: postgres:17-bookworm
+  environment:
+    POSTGRES_USER: fold
+    POSTGRES_PASSWORD: local-fold
+    POSTGRES_DB: fold
+  healthcheck:
+    test: [CMD, pg_isready, -h, 127.0.0.1, -U, fold]
+    interval: 1s
+    timeout: 2s
+    retries: 30
+services:
+  journal:
+    <<: *db
+    volumes:
+      - journal:/var/lib/postgresql/data
+      - ./sql/journal.sql:/docker-entrypoint-initdb.d/10-fold.sql:ro
+  rollup:
+    <<: *db
+    volumes:
+      - rollup:/var/lib/postgresql/data
+      - ./sql/rollup.sql:/docker-entrypoint-initdb.d/10-fold.sql:ro
+  bus:
+    image: redis:7.4-bookworm
+    command: [redis-server, --appendonly, 'yes', --appendfsync, always]
+    volumes:
+      - messages:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 1s
+      timeout: 2s
+      retries: 30
+  api:
+    <<: *python
+    command: [python, -m, fold.server]
+    ports: ['127.0.0.1:${MF_PORT:-18106}:8080']
+    depends_on:
+      journal: {condition: service_healthy}
+      rollup: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health',timeout=2)"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+  publisher:
+    <<: *python
+    command: [python, -m, fold.publisher]
+    depends_on:
+      journal: {condition: service_healthy}
+      bus: {condition: service_healthy}
+  calculator:
+    <<: *python
+    command: [python, -m, fold.calculator]
+    depends_on:
+      journal: {condition: service_healthy}
+      rollup: {condition: service_healthy}
+      bus: {condition: service_healthy}
+  load:
+    <<: *python
+    profiles: [exercise]
+    command: [python, -m, exercise.run]
+    depends_on:
+      api: {condition: service_healthy}
+volumes:
+  journal:
+  rollup:
+  messages:

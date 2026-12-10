@@ -1,0 +1,504 @@
+{
+  "name": "折汞 MercuryFold",
+  "project_shape": "fullstack",
+  "modules": [
+    {
+      "id": "wire",
+      "name": "入口协议",
+      "responsibility": "接收并校验 HTTP 内容、请求水位和业务身份",
+      "paths": [
+        "fold/api.py",
+        "fold/httpwire.py",
+        "fold/validation.py",
+        "fold/errors.py"
+      ],
+      "consumers": [
+        "receive",
+        "resend",
+        "guard",
+        "move",
+        "withdraw",
+        "history",
+        "publish",
+        "reapply",
+        "fence",
+        "proof",
+        "switch_guard",
+        "switch",
+        "reload",
+        "pin",
+        "pause"
+      ]
+    },
+    {
+      "id": "persist",
+      "name": "持久连接和表结构",
+      "responsibility": "隔离原始版本与桶步进的物理实例",
+      "paths": [
+        "fold/shared.py",
+        "sql/journal.sql",
+        "sql/rollup.sql"
+      ],
+      "consumers": [
+        "receive",
+        "resend",
+        "guard",
+        "move",
+        "withdraw",
+        "history",
+        "publish",
+        "reapply",
+        "fence",
+        "proof",
+        "switch_guard",
+        "switch",
+        "reload",
+        "pin",
+        "pause"
+      ]
+    },
+    {
+      "id": "write",
+      "name": "回执簿",
+      "responsibility": "对样本条件版本和复用令牌排序",
+      "paths": [
+        "fold/revisions.py"
+      ],
+      "consumers": [
+        "receive",
+        "resend",
+        "guard",
+        "move",
+        "withdraw",
+        "history",
+        "switch",
+        "reload"
+      ]
+    },
+    {
+      "id": "publish",
+      "name": "消息发放",
+      "responsibility": "发布有连续回执号的修订并推进发放线",
+      "paths": [
+        "fold/publisher.py",
+        "fold/workloop.py"
+      ],
+      "consumers": [
+        "move",
+        "publish",
+        "reapply",
+        "pause"
+      ]
+    },
+    {
+      "id": "apply",
+      "name": "增减应用",
+      "responsibility": "撤回上一版贡献，停车时保留进度",
+      "paths": [
+        "fold/calculator.py",
+        "fold/apply.py",
+        "fold/deltas.py"
+      ],
+      "consumers": [
+        "move",
+        "withdraw",
+        "publish",
+        "reapply",
+        "switch",
+        "pin",
+        "pause"
+      ]
+    },
+    {
+      "id": "read",
+      "name": "时点读",
+      "responsibility": "在两种表示中还原同水位分钟桶",
+      "paths": [
+        "fold/read_service.py",
+        "fold/raw_query.py",
+        "fold/roll_query.py"
+      ],
+      "consumers": [
+        "move",
+        "withdraw",
+        "fence",
+        "proof",
+        "switch_guard",
+        "switch",
+        "reload",
+        "pin"
+      ]
+    },
+    {
+      "id": "proof",
+      "name": "核验",
+      "responsibility": "把两侧回执链和桶快照冻结成证据",
+      "paths": [
+        "fold/proofs.py"
+      ],
+      "consumers": [
+        "proof",
+        "switch_guard",
+        "switch",
+        "pause"
+      ]
+    },
+    {
+      "id": "control",
+      "name": "读路及设定",
+      "responsibility": "管理代次、核验有效范围、热重载与值班记录",
+      "paths": [
+        "fold/settings.py",
+        "fold/handoff.py",
+        "fold/operator_log.py",
+        "fold/status.py"
+      ],
+      "consumers": [
+        "fence",
+        "switch_guard",
+        "switch",
+        "reload",
+        "pin",
+        "pause"
+      ]
+    },
+    {
+      "id": "console",
+      "name": "工作台",
+      "responsibility": "显示两侧进度，提交采样、查桶和执行换接操作",
+      "paths": [
+        "fold/assets.py",
+        "web/board.html",
+        "web/board.css",
+        "web/board.js",
+        "web/client.js",
+        "web/controls.js",
+        "web/ribbon.js"
+      ],
+      "consumers": [
+        "receive",
+        "move",
+        "proof",
+        "switch",
+        "reload"
+      ]
+    },
+    {
+      "id": "exercise",
+      "name": "并发演练",
+      "responsibility": "生成持续修订、保存每个回执、逐案例复算",
+      "paths": [
+        "exercise/client.py",
+        "exercise/pattern.py",
+        "exercise/probes.py",
+        "exercise/run.py",
+        "exercise/witness.py"
+      ],
+      "consumers": [
+        "switch",
+        "reload",
+        "pin"
+      ]
+    }
+  ],
+  "workflows": [
+    {
+      "id": "receive",
+      "name": "接收持久修订",
+      "entry": "POST /v1/revisions",
+      "module_ids": [
+        "wire",
+        "write",
+        "persist",
+        "console"
+      ],
+      "steps": [
+        "从 POST /v1/revisions 进入",
+        "提交有效初版，提交事务后返回全局号"
+      ],
+      "success": "提交有效初版，提交事务后返回全局号",
+      "failure": "版本不符的输入不发号",
+      "verification": "docker compose run --rm -T --no-deps load python -m exercise.probes retry"
+    },
+    {
+      "id": "resend",
+      "name": "重新取得原回执",
+      "entry": "POST /v1/revisions",
+      "module_ids": [
+        "wire",
+        "write",
+        "persist"
+      ],
+      "steps": [
+        "从 POST /v1/revisions 进入",
+        "原请求重复提交保持回执号和修订号"
+      ],
+      "success": "原请求重复提交保持回执号和修订号",
+      "failure": "令牌换正文报告独立冲突",
+      "verification": "docker compose run --rm -T --no-deps load python -m exercise.probes retry reuse"
+    },
+    {
+      "id": "guard",
+      "name": "识别过时更正",
+      "entry": "POST /v1/revisions",
+      "module_ids": [
+        "wire",
+        "write",
+        "persist"
+      ],
+      "steps": [
+        "从 POST /v1/revisions 进入",
+        "更正以所见修订为条件推进"
+      ],
+      "success": "更正以所见修订为条件推进",
+      "failure": "两个客户端使用相同旧修订最多接受一笔",
+      "verification": "docker compose run --rm -T --no-deps load python -m exercise.probes stale"
+    },
+    {
+      "id": "move",
+      "name": "迁移一条样本的桶贡献",
+      "entry": "GET /v1/inspect",
+      "module_ids": [
+        "wire",
+        "write",
+        "publish",
+        "apply",
+        "read",
+        "persist",
+        "console"
+      ],
+      "steps": [
+        "从 GET /v1/inspect 进入",
+        "跨分钟更正使旧桶消失、新桶出现"
+      ],
+      "success": "跨分钟更正使旧桶消失、新桶出现",
+      "failure": "同水位结果有缺项或仍保留旧桶",
+      "verification": "docker compose run --rm -T --no-deps load python -m exercise.probes snapshots"
+    },
+    {
+      "id": "withdraw",
+      "name": "查询撤回前后的可见性",
+      "entry": "GET /v1/inspect",
+      "module_ids": [
+        "wire",
+        "write",
+        "apply",
+        "read",
+        "persist"
+      ],
+      "steps": [
+        "从 GET /v1/inspect 进入",
+        "撤回前水位仍保留原桶，撤回后不再出现"
+      ],
+      "success": "撤回前水位仍保留原桶，撤回后不再出现",
+      "failure": "向前读取污染较早水位",
+      "verification": "docker compose run --rm -T --no-deps load python -m exercise.probes snapshots"
+    },
+    {
+      "id": "history",
+      "name": "按修订回看输入",
+      "entry": "GET /v1/revisions",
+      "module_ids": [
+        "wire",
+        "write",
+        "persist"
+      ],
+      "steps": [
+        "从 GET /v1/revisions 进入",
+        "保持投入记录与历史旧水位可以交叉复算"
+      ],
+      "success": "保持投入记录与历史旧水位可以交叉复算",
+      "failure": "不暴露未提交和被拒绝修订",
+      "verification": "docker compose run --rm -T --no-deps load python -m exercise.probes sample_revisions"
+    },
+    {
+      "id": "publish",
+      "name": "登记后将待发内容交给计算账",
+      "entry": "GET /v1/panel",
+      "module_ids": [
+        "wire",
+        "persist",
+        "publish",
+        "apply"
+      ],
+      "steps": [
+        "从 GET /v1/panel 进入",
+        "领到持久回执后发放会追平到已确认水位"
+      ],
+      "success": "领到持久回执后发放会追平到已确认水位",
+      "failure": "发放与应用欠账可分别观察",
+      "verification": "docker compose run --rm -T --no-deps load python -m exercise.probes sent applied"
+    },
+    {
+      "id": "reapply",
+      "name": "重投已计算的消息",
+      "entry": "GET /v1/panel",
+      "module_ids": [
+        "wire",
+        "publish",
+        "apply",
+        "persist"
+      ],
+      "steps": [
+        "从 GET /v1/panel 进入",
+        "记录重投次数且桶不再次增加或扣减"
+      ],
+      "success": "记录重投次数且桶不再次增加或扣减",
+      "failure": "同回执多次影响桶结果",
+      "verification": "docker compose run --rm -T --no-deps load python -m exercise.probes duplicates_before duplicates_after"
+    },
+    {
+      "id": "fence",
+      "name": "按最低回执水位读分钟桶",
+      "entry": "GET /v1/inspect",
+      "module_ids": [
+        "wire",
+        "read",
+        "persist",
+        "control"
+      ],
+      "steps": [
+        "从 GET /v1/inspect 进入",
+        "已经覆盖水位时返回同一快照"
+      ],
+      "success": "已经覆盖水位时返回同一快照",
+      "failure": "水位未覆盖即时报告待可读",
+      "verification": "docker compose run --rm -T --no-deps load python -m exercise.probes unavailable comparable"
+    },
+    {
+      "id": "proof",
+      "name": "核对冻结的两侧前缀",
+      "entry": "POST /v1/proofs",
+      "module_ids": [
+        "wire",
+        "read",
+        "proof",
+        "persist",
+        "console"
+      ],
+      "steps": [
+        "从 POST /v1/proofs 进入",
+        "前缀、回执和桶结果一致方通过"
+      ],
+      "success": "前缀、回执和桶结果一致方通过",
+      "failure": "应用未覆盖时凭据待定",
+      "verification": "docker compose run --rm -T --no-deps load python -m exercise.probes pending comparable"
+    },
+    {
+      "id": "switch_guard",
+      "name": "拒绝未经核验的换接",
+      "entry": "POST /v1/route",
+      "module_ids": [
+        "wire",
+        "read",
+        "proof",
+        "control",
+        "persist"
+      ],
+      "steps": [
+        "从 POST /v1/route 进入",
+        "引用本代核验并在容许差额内可切换"
+      ],
+      "success": "引用本代核验并在容许差额内可切换",
+      "failure": "候选未核验时读路不改变",
+      "verification": "docker compose run --rm -T --no-deps load python -m exercise.probes blocked"
+    },
+    {
+      "id": "switch",
+      "name": "持续接收时双向换接",
+      "entry": "POST /v1/route",
+      "module_ids": [
+        "wire",
+        "write",
+        "apply",
+        "read",
+        "proof",
+        "control",
+        "exercise",
+        "persist",
+        "console"
+      ],
+      "steps": [
+        "从 POST /v1/route 进入",
+        "原始账签收保持稳定，后续读走新源且反向可换"
+      ],
+      "success": "原始账签收保持稳定，后续读走新源且反向可换",
+      "failure": "读请求到达新代次时仍走原路",
+      "verification": "docker compose run --rm -T --no-deps load python -m exercise.run"
+    },
+    {
+      "id": "reload",
+      "name": "热重载读设置",
+      "entry": "POST /v1/reload",
+      "module_ids": [
+        "wire",
+        "control",
+        "read",
+        "write",
+        "exercise",
+        "persist",
+        "console"
+      ],
+      "steps": [
+        "从 POST /v1/reload 进入",
+        "随后请求使用新设定，在途读按旧设定结束"
+      ],
+      "success": "随后请求使用新设定，在途读按旧设定结束",
+      "failure": "调试延时变动影响旧读或阻断写",
+      "verification": "docker compose run --rm -T --no-deps load python -m exercise.run"
+    },
+    {
+      "id": "pin",
+      "name": "在途读取固定快照",
+      "entry": "GET /v1/buckets",
+      "module_ids": [
+        "wire",
+        "control",
+        "read",
+        "apply",
+        "exercise",
+        "persist"
+      ],
+      "steps": [
+        "从 GET /v1/buckets 进入",
+        "请求结束仍可辨识接单时的读源和水位"
+      ],
+      "success": "请求结束仍可辨识接单时的读源和水位",
+      "failure": "并行热更导致半次响应换代",
+      "verification": "docker compose run --rm -T --no-deps load python -m exercise.run"
+    },
+    {
+      "id": "pause",
+      "name": "暂缓后继续应用",
+      "entry": "POST /v1/reload",
+      "module_ids": [
+        "wire",
+        "control",
+        "publish",
+        "apply",
+        "persist",
+        "proof"
+      ],
+      "steps": [
+        "从 POST /v1/reload 进入",
+        "暂停期间继续确认，解除后候选可核验"
+      ],
+      "success": "暂停期间继续确认，解除后候选可核验",
+      "failure": "写入回执被错误地等待暂停侧",
+      "verification": "docker compose run --rm -T --no-deps load python -m exercise.probes pending sent applied comparable"
+    }
+  ],
+  "complexity": {
+    "mechanisms": [
+      "idempotency",
+      "concurrency",
+      "time_semantics",
+      "delete_removal",
+      "lineage",
+      "recovery_rollback",
+      "snapshot_consistency",
+      "policy_rules",
+      "versioning_audit"
+    ]
+  }
+}

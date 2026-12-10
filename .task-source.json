@@ -1,0 +1,2497 @@
+{
+  "task_source_schema_version": 1,
+  "cc_feedback_profile": "cc-feedback-2611",
+  "project_domain": "系统与存储",
+  "project_subdirection": "多容器真并发在线切流",
+  "supported_task_types": [
+    "功能开发",
+    "代码重构",
+    "功能优化",
+    "质量保障",
+    "项目维护",
+    "技术讨论",
+    "问题排查与诊断",
+    "部署运维"
+  ],
+  "type_coverage": {
+    "功能开发": {
+      "status": "supported",
+      "reason": "修订、历史、隔离时带表示允许成组更正、分位摘要和时间对照。",
+      "source_anchors": [
+        "fold/revisions.py",
+        "fold/raw_query.py",
+        "fold/roll_query.py"
+      ]
+    },
+    "Bugfix": {
+      "status": "unsupported",
+      "reason": "真实验证中现行回执、并发切路、扣回和重复应用符合契约，未发现可出题的已知缺陷。",
+      "source_anchors": [
+        "fold/revisions.py",
+        "fold/apply.py",
+        "exercise/run.py"
+      ]
+    },
+    "代码重构": {
+      "status": "supported",
+      "reason": "原始账和滚算账独立的快照构造可支撑读契约整合。本库优先选择与现有工作直接相关的题。",
+      "source_anchors": [
+        "fold/raw_query.py",
+        "fold/roll_query.py",
+        "fold/read_service.py"
+      ]
+    },
+    "功能优化": {
+      "status": "supported",
+      "reason": "已有单路换接、最低水位查询与同步核验，支撑这些流程保留合同时扩展。",
+      "source_anchors": [
+        "fold/handoff.py",
+        "fold/read_service.py",
+        "fold/proofs.py"
+      ]
+    },
+    "依赖升级与迁移": {
+      "status": "unsupported",
+      "reason": "当前没有可证实的旧客户端失配或特定目标依赖的真实迁移必要性。",
+      "source_anchors": [
+        "compose.yaml",
+        "requirements.txt",
+        "fold/calculator.py"
+      ]
+    },
+    "质量保障": {
+      "status": "supported",
+      "reason": "确认历史、独立镜像和负载轨迹支持外部可重复的验证工具。",
+      "source_anchors": [
+        "exercise/run.py",
+        "exercise/witness.py",
+        "fold/proofs.py"
+      ]
+    },
+    "项目维护": {
+      "status": "supported",
+      "reason": "持续消息留存需要运行态清理能力，消费位置与原账发放点能够作为安全边界。",
+      "source_anchors": [
+        "fold/publisher.py",
+        "fold/apply.py",
+        "sql/rollup.sql"
+      ]
+    },
+    "技术讨论": {
+      "status": "supported",
+      "reason": "前缀等价和暂缓期间的水位承诺可形成设计取舍，分析类份额已用于诊断。",
+      "source_anchors": [
+        "fold/read_service.py",
+        "fold/handoff.py"
+      ]
+    },
+    "问题排查与诊断": {
+      "status": "supported",
+      "reason": "可在真实容器区分撤回造成的业务差额和发放后未应用的欠账。",
+      "source_anchors": [
+        "fold/proofs.py",
+        "fold/status.py",
+        "fold/calculator.py"
+      ]
+    },
+    "部署运维": {
+      "status": "supported",
+      "reason": "命名卷、独立 MQ 与读路代次提供服务部署或恢复题的根基，本库未分配该类型份额。",
+      "source_anchors": [
+        "compose.yaml",
+        "sql/rollup.sql",
+        "fold/handoff.py"
+      ]
+    },
+    "泛Agent需求": {
+      "status": "unsupported",
+      "reason": "当前核心结果在仓库可完成，未确认独立的跨系统 Agent 主交付。",
+      "source_anchors": [
+        "exercise/run.py",
+        "fold/api.py"
+      ]
+    }
+  },
+  "prompt_contract": {
+    "schema_version": 1,
+    "mode": "integrated",
+    "baseline_tier": "deep-task-ready",
+    "generation_scope": {
+      "mode": "all_supported"
+    },
+    "maximum_project_prompts": 10,
+    "minimum_active_prompts": {
+      "功能开发": 4,
+      "功能优化": 3,
+      "项目维护": 1,
+      "质量保障": 1,
+      "问题排查与诊断": 1
+    },
+    "minimum_anchors": {
+      "功能开发": 15,
+      "功能优化": 15,
+      "项目维护": 15,
+      "质量保障": 15,
+      "问题排查与诊断": 15
+    },
+    "capacity_floor": {
+      "modules": 8,
+      "workflows": 10,
+      "mechanisms": 8,
+      "entities": 8,
+      "state_machines": 5,
+      "extension_seams": 12,
+      "tension_points": 10
+    }
+  },
+  "entities": [
+    {
+      "id": "sample",
+      "label": "采样",
+      "relations": [
+        "修订依赖采样"
+      ],
+      "invariants": [
+        "同采样只按条件修订前进"
+      ]
+    },
+    {
+      "id": "revision",
+      "label": "采样修订",
+      "relations": [
+        "令牌绑定修订"
+      ],
+      "invariants": [
+        "修订不可覆盖"
+      ]
+    },
+    {
+      "id": "receipt",
+      "label": "接收回执",
+      "relations": [
+        "修订生成回执"
+      ],
+      "invariants": [
+        "重投保持接收号且提交号连续"
+      ]
+    },
+    {
+      "id": "stream_record",
+      "label": "发放消息",
+      "relations": [
+        "由已确认修订发出"
+      ],
+      "invariants": [
+        "重投不改变逻辑顺序"
+      ]
+    },
+    {
+      "id": "application",
+      "label": "应用标记",
+      "relations": [
+        "关联消息与桶变化"
+      ],
+      "invariants": [
+        "连续前缀每号只应用一次"
+      ]
+    },
+    {
+      "id": "bucket",
+      "label": "分钟桶快照",
+      "relations": [
+        "有效修订贡献到桶"
+      ],
+      "invariants": [
+        "负数和零合法，空桶省略"
+      ]
+    },
+    {
+      "id": "query",
+      "label": "在途读",
+      "relations": [
+        "读取某侧特定水位"
+      ],
+      "invariants": [
+        "切换热更均不改变接单时的决定"
+      ]
+    },
+    {
+      "id": "certificate",
+      "label": "核验凭据",
+      "relations": [
+        "绑定两侧同一接收前缀"
+      ],
+      "invariants": [
+        "未通过的凭据不能换接"
+      ]
+    },
+    {
+      "id": "route",
+      "label": "读路",
+      "relations": [
+        "依赖本代凭据"
+      ],
+      "invariants": [
+        "换接后代次加一"
+      ]
+    },
+    {
+      "id": "edition",
+      "label": "设定版本",
+      "relations": [
+        "独立于读路代次"
+      ],
+      "invariants": [
+        "旧页面不能覆盖新设置"
+      ]
+    }
+  ],
+  "state_machines": [
+    {
+      "subject": "sample",
+      "states": [
+        "尚无",
+        "有效",
+        "撤回"
+      ],
+      "transitions": [
+        "尚无->有效",
+        "有效->有效",
+        "有效->撤回",
+        "撤回->有效"
+      ],
+      "invariants": [
+        "基于当前版本"
+      ]
+    },
+    {
+      "subject": "stream_record",
+      "states": [
+        "已确认",
+        "已发放",
+        "已应用"
+      ],
+      "transitions": [
+        "已确认->已发放",
+        "已发放->已应用",
+        "已应用->已应用"
+      ],
+      "invariants": [
+        "已应用消息可重投"
+      ]
+    },
+    {
+      "subject": "query",
+      "states": [
+        "选线",
+        "水位固定",
+        "送出",
+        "待水位"
+      ],
+      "transitions": [
+        "选线->水位固定",
+        "水位固定->送出",
+        "选线->待水位"
+      ],
+      "invariants": [
+        "在途固定旧读源和设置"
+      ]
+    },
+    {
+      "subject": "route",
+      "states": [
+        "原始",
+        "滚算"
+      ],
+      "transitions": [
+        "原始->滚算",
+        "滚算->原始"
+      ],
+      "invariants": [
+        "每次凭据属于当前代次"
+      ]
+    },
+    {
+      "subject": "edition",
+      "states": [
+        "应用中",
+        "暂缓"
+      ],
+      "transitions": [
+        "应用中->暂缓",
+        "暂缓->应用中"
+      ],
+      "invariants": [
+        "在途应用可以完成"
+      ]
+    }
+  ],
+  "capability_families": [
+    {
+      "family": "接收持久修订",
+      "occupied_by": [
+        "sample"
+      ],
+      "available": true
+    },
+    {
+      "family": "重新取得原回执",
+      "occupied_by": [
+        "receipt"
+      ],
+      "available": true
+    },
+    {
+      "family": "识别过时更正",
+      "occupied_by": [
+        "sample"
+      ],
+      "available": true
+    },
+    {
+      "family": "迁移一条样本的桶贡献",
+      "occupied_by": [
+        "bucket"
+      ],
+      "available": true
+    },
+    {
+      "family": "查询撤回前后的可见性",
+      "occupied_by": [
+        "bucket"
+      ],
+      "available": true
+    },
+    {
+      "family": "按修订回看输入",
+      "occupied_by": [
+        "revision"
+      ],
+      "available": true
+    },
+    {
+      "family": "登记后将待发内容交给计算账",
+      "occupied_by": [
+        "stream_record"
+      ],
+      "available": true
+    },
+    {
+      "family": "重投已计算的消息",
+      "occupied_by": [
+        "application"
+      ],
+      "available": true
+    },
+    {
+      "family": "按最低回执水位读分钟桶",
+      "occupied_by": [
+        "query"
+      ],
+      "available": true
+    },
+    {
+      "family": "核对冻结的两侧前缀",
+      "occupied_by": [
+        "certificate"
+      ],
+      "available": true
+    },
+    {
+      "family": "拒绝未经核验的换接",
+      "occupied_by": [
+        "route"
+      ],
+      "available": true
+    },
+    {
+      "family": "持续接收时双向换接",
+      "occupied_by": [
+        "route"
+      ],
+      "available": true
+    },
+    {
+      "family": "热重载读设置",
+      "occupied_by": [
+        "edition"
+      ],
+      "available": true
+    },
+    {
+      "family": "在途读取固定快照",
+      "occupied_by": [
+        "query"
+      ],
+      "available": true
+    },
+    {
+      "family": "暂缓后继续应用",
+      "occupied_by": [
+        "application"
+      ],
+      "available": true
+    }
+  ],
+  "extension_seams": [
+    {
+      "id": "receive",
+      "anchor": "fold/revisions.py::submit",
+      "entry": "POST /v1/revisions",
+      "distinct_outcome": "组修订",
+      "mechanism": "idempotency"
+    },
+    {
+      "id": "resend",
+      "anchor": "fold/revisions.py::submit",
+      "entry": "POST /v1/revisions",
+      "distinct_outcome": "重投归属核实",
+      "mechanism": "idempotency"
+    },
+    {
+      "id": "guard",
+      "anchor": "fold/revisions.py::submit",
+      "entry": "POST /v1/revisions",
+      "distinct_outcome": "并发冲突回溯",
+      "mechanism": "concurrency"
+    },
+    {
+      "id": "move",
+      "anchor": "fold/deltas.py::contributions",
+      "entry": "GET /v1/inspect",
+      "distinct_outcome": "横跨两区的试读",
+      "mechanism": "time_semantics"
+    },
+    {
+      "id": "withdraw",
+      "anchor": "fold/roll_query.py::buckets",
+      "entry": "GET /v1/inspect",
+      "distinct_outcome": "按秩统计",
+      "mechanism": "delete_removal"
+    },
+    {
+      "id": "history",
+      "anchor": "fold/revisions.py::history",
+      "entry": "GET /v1/revisions",
+      "distinct_outcome": "水位差额归因",
+      "mechanism": "lineage"
+    },
+    {
+      "id": "publish",
+      "anchor": "fold/publisher.py::publish",
+      "entry": "GET /v1/panel",
+      "distinct_outcome": "发放留存窗口",
+      "mechanism": "recovery_rollback"
+    },
+    {
+      "id": "reapply",
+      "anchor": "fold/apply.py::consume",
+      "entry": "GET /v1/panel",
+      "distinct_outcome": "已消费段安全回收",
+      "mechanism": "idempotency"
+    },
+    {
+      "id": "fence",
+      "anchor": "fold/read_service.py::request",
+      "entry": "GET /v1/inspect",
+      "distinct_outcome": "会话水位等待",
+      "mechanism": "snapshot_consistency"
+    },
+    {
+      "id": "proof",
+      "anchor": "fold/proofs.py::compare",
+      "entry": "POST /v1/proofs",
+      "distinct_outcome": "分块续核",
+      "mechanism": "snapshot_consistency"
+    },
+    {
+      "id": "switch_guard",
+      "anchor": "fold/handoff.py::switch",
+      "entry": "POST /v1/route",
+      "distinct_outcome": "短时门槛评估",
+      "mechanism": "policy_rules"
+    },
+    {
+      "id": "switch",
+      "anchor": "fold/handoff.py::switch",
+      "entry": "POST /v1/route",
+      "distinct_outcome": "按区换接",
+      "mechanism": "concurrency"
+    },
+    {
+      "id": "reload",
+      "anchor": "fold/settings.py::reload",
+      "entry": "POST /v1/reload",
+      "distinct_outcome": "在途设定定位",
+      "mechanism": "versioning_audit"
+    },
+    {
+      "id": "pin",
+      "anchor": "fold/read_service.py::request",
+      "entry": "GET /v1/buckets",
+      "distinct_outcome": "历史续页",
+      "mechanism": "snapshot_consistency"
+    },
+    {
+      "id": "pause",
+      "anchor": "fold/calculator.py::calculate",
+      "entry": "POST /v1/reload",
+      "distinct_outcome": "追平停滞定位",
+      "mechanism": "recovery_rollback"
+    }
+  ],
+  "tension_points": [
+    {
+      "workflow_id": "receive",
+      "description": "初版时需同时保持该动作和其他并发读写的语义。提交有效初版，提交事务后返回全局号",
+      "observable_failure": "版本不符的输入不发号"
+    },
+    {
+      "workflow_id": "resend",
+      "description": "已确认重投时需同时保持该动作和其他并发读写的语义。原请求重复提交保持回执号和修订号",
+      "observable_failure": "令牌换正文报告独立冲突"
+    },
+    {
+      "workflow_id": "guard",
+      "description": "条件更正时需同时保持该动作和其他并发读写的语义。更正以所见修订为条件推进",
+      "observable_failure": "两个客户端使用相同旧修订最多接受一笔"
+    },
+    {
+      "workflow_id": "move",
+      "description": "跨分钟替换时需同时保持该动作和其他并发读写的语义。跨分钟更正使旧桶消失、新桶出现",
+      "observable_failure": "同水位结果有缺项或仍保留旧桶"
+    },
+    {
+      "workflow_id": "withdraw",
+      "description": "最后有效样本撤回时需同时保持该动作和其他并发读写的语义。撤回前水位仍保留原桶，撤回后不再出现",
+      "observable_failure": "向前读取污染较早水位"
+    },
+    {
+      "workflow_id": "history",
+      "description": "已续写历史时需同时保持该动作和其他并发读写的语义。保持投入记录与历史旧水位可以交叉复算",
+      "observable_failure": "不暴露未提交和被拒绝修订"
+    },
+    {
+      "workflow_id": "publish",
+      "description": "已发未应用时需同时保持该动作和其他并发读写的语义。领到持久回执后发放会追平到已确认水位",
+      "observable_failure": "发放与应用欠账可分别观察"
+    },
+    {
+      "workflow_id": "reapply",
+      "description": "已落地再收到时需同时保持该动作和其他并发读写的语义。记录重投次数且桶不再次增加或扣减",
+      "observable_failure": "同回执多次影响桶结果"
+    },
+    {
+      "workflow_id": "fence",
+      "description": "候选落后时需同时保持该动作和其他并发读写的语义。已经覆盖水位时返回同一快照",
+      "observable_failure": "水位未覆盖即时报告待可读"
+    },
+    {
+      "workflow_id": "proof",
+      "description": "目标提交前缀未齐时需同时保持该动作和其他并发读写的语义。前缀、回执和桶结果一致方通过",
+      "observable_failure": "应用未覆盖时凭据待定"
+    },
+    {
+      "workflow_id": "switch_guard",
+      "description": "凭据未通过时需同时保持该动作和其他并发读写的语义。引用本代核验并在容许差额内可切换",
+      "observable_failure": "候选未核验时读路不改变"
+    },
+    {
+      "workflow_id": "switch",
+      "description": "旧读在途时需同时保持该动作和其他并发读写的语义。原始账签收保持稳定，后续读走新源且反向可换",
+      "observable_failure": "读请求到达新代次时仍走原路"
+    },
+    {
+      "workflow_id": "reload",
+      "description": "老设定与新设定共存时需同时保持该动作和其他并发读写的语义。随后请求使用新设定，在途读按旧设定结束",
+      "observable_failure": "调试延时变动影响旧读或阻断写"
+    },
+    {
+      "workflow_id": "pin",
+      "description": "在途请求横跨换接时需同时保持该动作和其他并发读写的语义。请求结束仍可辨识接单时的读源和水位",
+      "observable_failure": "并行热更导致半次响应换代"
+    },
+    {
+      "workflow_id": "pause",
+      "description": "受控暂缓时需同时保持该动作和其他并发读写的语义。暂停期间继续确认，解除后候选可核验",
+      "observable_failure": "写入回执被错误地等待暂停侧"
+    }
+  ],
+  "prompt_anchors": [
+    {
+      "id": "receive-1",
+      "task_type": "功能开发",
+      "capability_family": "组修订的新增能力",
+      "subject": "sample",
+      "state": "初版",
+      "invariant": "提交有效初版，提交事务后返回全局号，新增能力应延续该关系",
+      "observable": "通过 POST /v1/revisions 返回组修订的业务结果",
+      "primary_mechanism": "idempotency",
+      "extension_seam_id": "receive",
+      "workflow_ids": [
+        "receive"
+      ],
+      "source_anchors": [
+        "fold/revisions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/revisions.py"
+        ],
+        "functions": [
+          "submit"
+        ]
+      }
+    },
+    {
+      "id": "receive-2",
+      "task_type": "功能优化",
+      "capability_family": "接收持久修订的行为扩展",
+      "subject": "sample",
+      "state": "初版",
+      "invariant": "提交有效初版，提交事务后返回全局号，兼容已有动作的身份和水位",
+      "observable": "以原入口重放初版，再检查组修订",
+      "primary_mechanism": "idempotency",
+      "extension_seam_id": "receive",
+      "workflow_ids": [
+        "receive"
+      ],
+      "source_anchors": [
+        "fold/revisions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/revisions.py"
+        ],
+        "functions": [
+          "submit"
+        ]
+      }
+    },
+    {
+      "id": "receive-3",
+      "task_type": "质量保障",
+      "capability_family": "接收持久修订的独立复验",
+      "subject": "sample",
+      "state": "初版",
+      "invariant": "版本不符的输入不发号时需要可判定的失败证据",
+      "observable": "独立客户端记录接收和组修订",
+      "primary_mechanism": "idempotency",
+      "extension_seam_id": "receive",
+      "workflow_ids": [
+        "receive"
+      ],
+      "source_anchors": [
+        "fold/revisions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/revisions.py"
+        ],
+        "functions": [
+          "submit"
+        ]
+      }
+    },
+    {
+      "id": "receive-4",
+      "task_type": "项目维护",
+      "capability_family": "接收持久修订的日常维护边界",
+      "subject": "sample",
+      "state": "初版",
+      "invariant": "执行维护仍需做到提交有效初版，提交事务后返回全局号",
+      "observable": "记录初版期间维护前后组修订",
+      "primary_mechanism": "idempotency",
+      "extension_seam_id": "receive",
+      "workflow_ids": [
+        "receive"
+      ],
+      "source_anchors": [
+        "fold/revisions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/revisions.py"
+        ],
+        "functions": [
+          "submit"
+        ]
+      }
+    },
+    {
+      "id": "receive-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "接收持久修订的观察与判断",
+      "subject": "sample",
+      "state": "初版",
+      "invariant": "版本不符的输入不发号要能与合法的初版变化区分",
+      "observable": "用行级回执或两侧输出定位组修订",
+      "primary_mechanism": "idempotency",
+      "extension_seam_id": "receive",
+      "workflow_ids": [
+        "receive"
+      ],
+      "source_anchors": [
+        "fold/revisions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/revisions.py"
+        ],
+        "functions": [
+          "submit"
+        ]
+      }
+    },
+    {
+      "id": "resend-1",
+      "task_type": "功能开发",
+      "capability_family": "重投归属核实的新增能力",
+      "subject": "receipt",
+      "state": "已确认重投",
+      "invariant": "原请求重复提交保持回执号和修订号，新增能力应延续该关系",
+      "observable": "通过 POST /v1/revisions 返回重投归属核实的业务结果",
+      "primary_mechanism": "idempotency",
+      "extension_seam_id": "resend",
+      "workflow_ids": [
+        "resend"
+      ],
+      "source_anchors": [
+        "fold/revisions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/revisions.py"
+        ],
+        "functions": [
+          "submit"
+        ]
+      }
+    },
+    {
+      "id": "resend-2",
+      "task_type": "功能优化",
+      "capability_family": "重新取得原回执的行为扩展",
+      "subject": "receipt",
+      "state": "已确认重投",
+      "invariant": "原请求重复提交保持回执号和修订号，兼容已有动作的身份和水位",
+      "observable": "以原入口重放已确认重投，再检查重投归属核实",
+      "primary_mechanism": "idempotency",
+      "extension_seam_id": "resend",
+      "workflow_ids": [
+        "resend"
+      ],
+      "source_anchors": [
+        "fold/revisions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/revisions.py"
+        ],
+        "functions": [
+          "submit"
+        ]
+      }
+    },
+    {
+      "id": "resend-3",
+      "task_type": "质量保障",
+      "capability_family": "重新取得原回执的独立复验",
+      "subject": "receipt",
+      "state": "已确认重投",
+      "invariant": "令牌换正文报告独立冲突时需要可判定的失败证据",
+      "observable": "独立客户端记录接收和重投归属核实",
+      "primary_mechanism": "idempotency",
+      "extension_seam_id": "resend",
+      "workflow_ids": [
+        "resend"
+      ],
+      "source_anchors": [
+        "fold/revisions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/revisions.py"
+        ],
+        "functions": [
+          "submit"
+        ]
+      }
+    },
+    {
+      "id": "resend-4",
+      "task_type": "项目维护",
+      "capability_family": "重新取得原回执的日常维护边界",
+      "subject": "receipt",
+      "state": "已确认重投",
+      "invariant": "执行维护仍需做到原请求重复提交保持回执号和修订号",
+      "observable": "记录已确认重投期间维护前后重投归属核实",
+      "primary_mechanism": "idempotency",
+      "extension_seam_id": "resend",
+      "workflow_ids": [
+        "resend"
+      ],
+      "source_anchors": [
+        "fold/revisions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/revisions.py"
+        ],
+        "functions": [
+          "submit"
+        ]
+      }
+    },
+    {
+      "id": "resend-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "重新取得原回执的观察与判断",
+      "subject": "receipt",
+      "state": "已确认重投",
+      "invariant": "令牌换正文报告独立冲突要能与合法的已确认重投变化区分",
+      "observable": "用行级回执或两侧输出定位重投归属核实",
+      "primary_mechanism": "idempotency",
+      "extension_seam_id": "resend",
+      "workflow_ids": [
+        "resend"
+      ],
+      "source_anchors": [
+        "fold/revisions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/revisions.py"
+        ],
+        "functions": [
+          "submit"
+        ]
+      }
+    },
+    {
+      "id": "guard-1",
+      "task_type": "功能开发",
+      "capability_family": "并发冲突回溯的新增能力",
+      "subject": "sample",
+      "state": "条件更正",
+      "invariant": "更正以所见修订为条件推进，新增能力应延续该关系",
+      "observable": "通过 POST /v1/revisions 返回并发冲突回溯的业务结果",
+      "primary_mechanism": "concurrency",
+      "extension_seam_id": "guard",
+      "workflow_ids": [
+        "guard"
+      ],
+      "source_anchors": [
+        "fold/revisions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/revisions.py"
+        ],
+        "functions": [
+          "submit"
+        ]
+      }
+    },
+    {
+      "id": "guard-2",
+      "task_type": "功能优化",
+      "capability_family": "识别过时更正的行为扩展",
+      "subject": "sample",
+      "state": "条件更正",
+      "invariant": "更正以所见修订为条件推进，兼容已有动作的身份和水位",
+      "observable": "以原入口重放条件更正，再检查并发冲突回溯",
+      "primary_mechanism": "concurrency",
+      "extension_seam_id": "guard",
+      "workflow_ids": [
+        "guard"
+      ],
+      "source_anchors": [
+        "fold/revisions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/revisions.py"
+        ],
+        "functions": [
+          "submit"
+        ]
+      }
+    },
+    {
+      "id": "guard-3",
+      "task_type": "质量保障",
+      "capability_family": "识别过时更正的独立复验",
+      "subject": "sample",
+      "state": "条件更正",
+      "invariant": "两个客户端使用相同旧修订最多接受一笔时需要可判定的失败证据",
+      "observable": "独立客户端记录接收和并发冲突回溯",
+      "primary_mechanism": "concurrency",
+      "extension_seam_id": "guard",
+      "workflow_ids": [
+        "guard"
+      ],
+      "source_anchors": [
+        "fold/revisions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/revisions.py"
+        ],
+        "functions": [
+          "submit"
+        ]
+      }
+    },
+    {
+      "id": "guard-4",
+      "task_type": "项目维护",
+      "capability_family": "识别过时更正的日常维护边界",
+      "subject": "sample",
+      "state": "条件更正",
+      "invariant": "执行维护仍需做到更正以所见修订为条件推进",
+      "observable": "记录条件更正期间维护前后并发冲突回溯",
+      "primary_mechanism": "concurrency",
+      "extension_seam_id": "guard",
+      "workflow_ids": [
+        "guard"
+      ],
+      "source_anchors": [
+        "fold/revisions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/revisions.py"
+        ],
+        "functions": [
+          "submit"
+        ]
+      }
+    },
+    {
+      "id": "guard-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "识别过时更正的观察与判断",
+      "subject": "sample",
+      "state": "条件更正",
+      "invariant": "两个客户端使用相同旧修订最多接受一笔要能与合法的条件更正变化区分",
+      "observable": "用行级回执或两侧输出定位并发冲突回溯",
+      "primary_mechanism": "concurrency",
+      "extension_seam_id": "guard",
+      "workflow_ids": [
+        "guard"
+      ],
+      "source_anchors": [
+        "fold/revisions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/revisions.py"
+        ],
+        "functions": [
+          "submit"
+        ]
+      }
+    },
+    {
+      "id": "move-1",
+      "task_type": "功能开发",
+      "capability_family": "横跨两区的试读的新增能力",
+      "subject": "bucket",
+      "state": "跨分钟替换",
+      "invariant": "跨分钟更正使旧桶消失、新桶出现，新增能力应延续该关系",
+      "observable": "通过 GET /v1/inspect 返回横跨两区的试读的业务结果",
+      "primary_mechanism": "time_semantics",
+      "extension_seam_id": "move",
+      "workflow_ids": [
+        "move"
+      ],
+      "source_anchors": [
+        "fold/deltas.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/deltas.py"
+        ],
+        "functions": [
+          "contributions"
+        ]
+      }
+    },
+    {
+      "id": "move-2",
+      "task_type": "功能优化",
+      "capability_family": "迁移一条样本的桶贡献的行为扩展",
+      "subject": "bucket",
+      "state": "跨分钟替换",
+      "invariant": "跨分钟更正使旧桶消失、新桶出现，兼容已有动作的身份和水位",
+      "observable": "以原入口重放跨分钟替换，再检查横跨两区的试读",
+      "primary_mechanism": "time_semantics",
+      "extension_seam_id": "move",
+      "workflow_ids": [
+        "move"
+      ],
+      "source_anchors": [
+        "fold/deltas.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/deltas.py"
+        ],
+        "functions": [
+          "contributions"
+        ]
+      }
+    },
+    {
+      "id": "move-3",
+      "task_type": "质量保障",
+      "capability_family": "迁移一条样本的桶贡献的独立复验",
+      "subject": "bucket",
+      "state": "跨分钟替换",
+      "invariant": "同水位结果有缺项或仍保留旧桶时需要可判定的失败证据",
+      "observable": "独立客户端记录接收和横跨两区的试读",
+      "primary_mechanism": "time_semantics",
+      "extension_seam_id": "move",
+      "workflow_ids": [
+        "move"
+      ],
+      "source_anchors": [
+        "fold/deltas.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/deltas.py"
+        ],
+        "functions": [
+          "contributions"
+        ]
+      }
+    },
+    {
+      "id": "move-4",
+      "task_type": "项目维护",
+      "capability_family": "迁移一条样本的桶贡献的日常维护边界",
+      "subject": "bucket",
+      "state": "跨分钟替换",
+      "invariant": "执行维护仍需做到跨分钟更正使旧桶消失、新桶出现",
+      "observable": "记录跨分钟替换期间维护前后横跨两区的试读",
+      "primary_mechanism": "time_semantics",
+      "extension_seam_id": "move",
+      "workflow_ids": [
+        "move"
+      ],
+      "source_anchors": [
+        "fold/deltas.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/deltas.py"
+        ],
+        "functions": [
+          "contributions"
+        ]
+      }
+    },
+    {
+      "id": "move-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "迁移一条样本的桶贡献的观察与判断",
+      "subject": "bucket",
+      "state": "跨分钟替换",
+      "invariant": "同水位结果有缺项或仍保留旧桶要能与合法的跨分钟替换变化区分",
+      "observable": "用行级回执或两侧输出定位横跨两区的试读",
+      "primary_mechanism": "time_semantics",
+      "extension_seam_id": "move",
+      "workflow_ids": [
+        "move"
+      ],
+      "source_anchors": [
+        "fold/deltas.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/deltas.py"
+        ],
+        "functions": [
+          "contributions"
+        ]
+      }
+    },
+    {
+      "id": "withdraw-1",
+      "task_type": "功能开发",
+      "capability_family": "按秩统计的新增能力",
+      "subject": "bucket",
+      "state": "最后有效样本撤回",
+      "invariant": "撤回前水位仍保留原桶，撤回后不再出现，新增能力应延续该关系",
+      "observable": "通过 GET /v1/inspect 返回按秩统计的业务结果",
+      "primary_mechanism": "delete_removal",
+      "extension_seam_id": "withdraw",
+      "workflow_ids": [
+        "withdraw"
+      ],
+      "source_anchors": [
+        "fold/roll_query.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/roll_query.py"
+        ],
+        "functions": [
+          "buckets"
+        ]
+      }
+    },
+    {
+      "id": "withdraw-2",
+      "task_type": "功能优化",
+      "capability_family": "查询撤回前后的可见性的行为扩展",
+      "subject": "bucket",
+      "state": "最后有效样本撤回",
+      "invariant": "撤回前水位仍保留原桶，撤回后不再出现，兼容已有动作的身份和水位",
+      "observable": "以原入口重放最后有效样本撤回，再检查按秩统计",
+      "primary_mechanism": "delete_removal",
+      "extension_seam_id": "withdraw",
+      "workflow_ids": [
+        "withdraw"
+      ],
+      "source_anchors": [
+        "fold/roll_query.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/roll_query.py"
+        ],
+        "functions": [
+          "buckets"
+        ]
+      }
+    },
+    {
+      "id": "withdraw-3",
+      "task_type": "质量保障",
+      "capability_family": "查询撤回前后的可见性的独立复验",
+      "subject": "bucket",
+      "state": "最后有效样本撤回",
+      "invariant": "向前读取污染较早水位时需要可判定的失败证据",
+      "observable": "独立客户端记录接收和按秩统计",
+      "primary_mechanism": "delete_removal",
+      "extension_seam_id": "withdraw",
+      "workflow_ids": [
+        "withdraw"
+      ],
+      "source_anchors": [
+        "fold/roll_query.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/roll_query.py"
+        ],
+        "functions": [
+          "buckets"
+        ]
+      }
+    },
+    {
+      "id": "withdraw-4",
+      "task_type": "项目维护",
+      "capability_family": "查询撤回前后的可见性的日常维护边界",
+      "subject": "bucket",
+      "state": "最后有效样本撤回",
+      "invariant": "执行维护仍需做到撤回前水位仍保留原桶，撤回后不再出现",
+      "observable": "记录最后有效样本撤回期间维护前后按秩统计",
+      "primary_mechanism": "delete_removal",
+      "extension_seam_id": "withdraw",
+      "workflow_ids": [
+        "withdraw"
+      ],
+      "source_anchors": [
+        "fold/roll_query.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/roll_query.py"
+        ],
+        "functions": [
+          "buckets"
+        ]
+      }
+    },
+    {
+      "id": "withdraw-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "查询撤回前后的可见性的观察与判断",
+      "subject": "bucket",
+      "state": "最后有效样本撤回",
+      "invariant": "向前读取污染较早水位要能与合法的最后有效样本撤回变化区分",
+      "observable": "用行级回执或两侧输出定位按秩统计",
+      "primary_mechanism": "delete_removal",
+      "extension_seam_id": "withdraw",
+      "workflow_ids": [
+        "withdraw"
+      ],
+      "source_anchors": [
+        "fold/roll_query.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/roll_query.py"
+        ],
+        "functions": [
+          "buckets"
+        ]
+      }
+    },
+    {
+      "id": "history-1",
+      "task_type": "功能开发",
+      "capability_family": "水位差额归因的新增能力",
+      "subject": "revision",
+      "state": "已续写历史",
+      "invariant": "保持投入记录与历史旧水位可以交叉复算，新增能力应延续该关系",
+      "observable": "通过 GET /v1/revisions 返回水位差额归因的业务结果",
+      "primary_mechanism": "lineage",
+      "extension_seam_id": "history",
+      "workflow_ids": [
+        "history"
+      ],
+      "source_anchors": [
+        "fold/revisions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/revisions.py"
+        ],
+        "functions": [
+          "history"
+        ]
+      }
+    },
+    {
+      "id": "history-2",
+      "task_type": "功能优化",
+      "capability_family": "按修订回看输入的行为扩展",
+      "subject": "revision",
+      "state": "已续写历史",
+      "invariant": "保持投入记录与历史旧水位可以交叉复算，兼容已有动作的身份和水位",
+      "observable": "以原入口重放已续写历史，再检查水位差额归因",
+      "primary_mechanism": "lineage",
+      "extension_seam_id": "history",
+      "workflow_ids": [
+        "history"
+      ],
+      "source_anchors": [
+        "fold/revisions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/revisions.py"
+        ],
+        "functions": [
+          "history"
+        ]
+      }
+    },
+    {
+      "id": "history-3",
+      "task_type": "质量保障",
+      "capability_family": "按修订回看输入的独立复验",
+      "subject": "revision",
+      "state": "已续写历史",
+      "invariant": "不暴露未提交和被拒绝修订时需要可判定的失败证据",
+      "observable": "独立客户端记录接收和水位差额归因",
+      "primary_mechanism": "lineage",
+      "extension_seam_id": "history",
+      "workflow_ids": [
+        "history"
+      ],
+      "source_anchors": [
+        "fold/revisions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/revisions.py"
+        ],
+        "functions": [
+          "history"
+        ]
+      }
+    },
+    {
+      "id": "history-4",
+      "task_type": "项目维护",
+      "capability_family": "按修订回看输入的日常维护边界",
+      "subject": "revision",
+      "state": "已续写历史",
+      "invariant": "执行维护仍需做到保持投入记录与历史旧水位可以交叉复算",
+      "observable": "记录已续写历史期间维护前后水位差额归因",
+      "primary_mechanism": "lineage",
+      "extension_seam_id": "history",
+      "workflow_ids": [
+        "history"
+      ],
+      "source_anchors": [
+        "fold/revisions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/revisions.py"
+        ],
+        "functions": [
+          "history"
+        ]
+      }
+    },
+    {
+      "id": "history-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "按修订回看输入的观察与判断",
+      "subject": "revision",
+      "state": "已续写历史",
+      "invariant": "不暴露未提交和被拒绝修订要能与合法的已续写历史变化区分",
+      "observable": "用行级回执或两侧输出定位水位差额归因",
+      "primary_mechanism": "lineage",
+      "extension_seam_id": "history",
+      "workflow_ids": [
+        "history"
+      ],
+      "source_anchors": [
+        "fold/revisions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/revisions.py"
+        ],
+        "functions": [
+          "history"
+        ]
+      }
+    },
+    {
+      "id": "publish-1",
+      "task_type": "功能开发",
+      "capability_family": "发放留存窗口的新增能力",
+      "subject": "stream_record",
+      "state": "已发未应用",
+      "invariant": "领到持久回执后发放会追平到已确认水位，新增能力应延续该关系",
+      "observable": "通过 GET /v1/panel 返回发放留存窗口的业务结果",
+      "primary_mechanism": "recovery_rollback",
+      "extension_seam_id": "publish",
+      "workflow_ids": [
+        "publish"
+      ],
+      "source_anchors": [
+        "fold/publisher.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/publisher.py"
+        ],
+        "functions": [
+          "publish"
+        ]
+      }
+    },
+    {
+      "id": "publish-2",
+      "task_type": "功能优化",
+      "capability_family": "登记后将待发内容交给计算账的行为扩展",
+      "subject": "stream_record",
+      "state": "已发未应用",
+      "invariant": "领到持久回执后发放会追平到已确认水位，兼容已有动作的身份和水位",
+      "observable": "以原入口重放已发未应用，再检查发放留存窗口",
+      "primary_mechanism": "recovery_rollback",
+      "extension_seam_id": "publish",
+      "workflow_ids": [
+        "publish"
+      ],
+      "source_anchors": [
+        "fold/publisher.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/publisher.py"
+        ],
+        "functions": [
+          "publish"
+        ]
+      }
+    },
+    {
+      "id": "publish-3",
+      "task_type": "质量保障",
+      "capability_family": "登记后将待发内容交给计算账的独立复验",
+      "subject": "stream_record",
+      "state": "已发未应用",
+      "invariant": "发放与应用欠账可分别观察时需要可判定的失败证据",
+      "observable": "独立客户端记录接收和发放留存窗口",
+      "primary_mechanism": "recovery_rollback",
+      "extension_seam_id": "publish",
+      "workflow_ids": [
+        "publish"
+      ],
+      "source_anchors": [
+        "fold/publisher.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/publisher.py"
+        ],
+        "functions": [
+          "publish"
+        ]
+      }
+    },
+    {
+      "id": "publish-4",
+      "task_type": "项目维护",
+      "capability_family": "登记后将待发内容交给计算账的日常维护边界",
+      "subject": "stream_record",
+      "state": "已发未应用",
+      "invariant": "执行维护仍需做到领到持久回执后发放会追平到已确认水位",
+      "observable": "记录已发未应用期间维护前后发放留存窗口",
+      "primary_mechanism": "recovery_rollback",
+      "extension_seam_id": "publish",
+      "workflow_ids": [
+        "publish"
+      ],
+      "source_anchors": [
+        "fold/publisher.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/publisher.py"
+        ],
+        "functions": [
+          "publish"
+        ]
+      }
+    },
+    {
+      "id": "publish-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "登记后将待发内容交给计算账的观察与判断",
+      "subject": "stream_record",
+      "state": "已发未应用",
+      "invariant": "发放与应用欠账可分别观察要能与合法的已发未应用变化区分",
+      "observable": "用行级回执或两侧输出定位发放留存窗口",
+      "primary_mechanism": "recovery_rollback",
+      "extension_seam_id": "publish",
+      "workflow_ids": [
+        "publish"
+      ],
+      "source_anchors": [
+        "fold/publisher.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/publisher.py"
+        ],
+        "functions": [
+          "publish"
+        ]
+      }
+    },
+    {
+      "id": "reapply-1",
+      "task_type": "功能开发",
+      "capability_family": "已消费段安全回收的新增能力",
+      "subject": "application",
+      "state": "已落地再收到",
+      "invariant": "记录重投次数且桶不再次增加或扣减，新增能力应延续该关系",
+      "observable": "通过 GET /v1/panel 返回已消费段安全回收的业务结果",
+      "primary_mechanism": "idempotency",
+      "extension_seam_id": "reapply",
+      "workflow_ids": [
+        "reapply"
+      ],
+      "source_anchors": [
+        "fold/apply.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/apply.py"
+        ],
+        "functions": [
+          "consume"
+        ]
+      }
+    },
+    {
+      "id": "reapply-2",
+      "task_type": "功能优化",
+      "capability_family": "重投已计算的消息的行为扩展",
+      "subject": "application",
+      "state": "已落地再收到",
+      "invariant": "记录重投次数且桶不再次增加或扣减，兼容已有动作的身份和水位",
+      "observable": "以原入口重放已落地再收到，再检查已消费段安全回收",
+      "primary_mechanism": "idempotency",
+      "extension_seam_id": "reapply",
+      "workflow_ids": [
+        "reapply"
+      ],
+      "source_anchors": [
+        "fold/apply.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/apply.py"
+        ],
+        "functions": [
+          "consume"
+        ]
+      }
+    },
+    {
+      "id": "reapply-3",
+      "task_type": "质量保障",
+      "capability_family": "重投已计算的消息的独立复验",
+      "subject": "application",
+      "state": "已落地再收到",
+      "invariant": "同回执多次影响桶结果时需要可判定的失败证据",
+      "observable": "独立客户端记录接收和已消费段安全回收",
+      "primary_mechanism": "idempotency",
+      "extension_seam_id": "reapply",
+      "workflow_ids": [
+        "reapply"
+      ],
+      "source_anchors": [
+        "fold/apply.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/apply.py"
+        ],
+        "functions": [
+          "consume"
+        ]
+      }
+    },
+    {
+      "id": "reapply-4",
+      "task_type": "项目维护",
+      "capability_family": "重投已计算的消息的日常维护边界",
+      "subject": "application",
+      "state": "已落地再收到",
+      "invariant": "执行维护仍需做到记录重投次数且桶不再次增加或扣减",
+      "observable": "记录已落地再收到期间维护前后已消费段安全回收",
+      "primary_mechanism": "idempotency",
+      "extension_seam_id": "reapply",
+      "workflow_ids": [
+        "reapply"
+      ],
+      "source_anchors": [
+        "fold/apply.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/apply.py"
+        ],
+        "functions": [
+          "consume"
+        ]
+      }
+    },
+    {
+      "id": "reapply-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "重投已计算的消息的观察与判断",
+      "subject": "application",
+      "state": "已落地再收到",
+      "invariant": "同回执多次影响桶结果要能与合法的已落地再收到变化区分",
+      "observable": "用行级回执或两侧输出定位已消费段安全回收",
+      "primary_mechanism": "idempotency",
+      "extension_seam_id": "reapply",
+      "workflow_ids": [
+        "reapply"
+      ],
+      "source_anchors": [
+        "fold/apply.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/apply.py"
+        ],
+        "functions": [
+          "consume"
+        ]
+      }
+    },
+    {
+      "id": "fence-1",
+      "task_type": "功能开发",
+      "capability_family": "会话水位等待的新增能力",
+      "subject": "query",
+      "state": "候选落后",
+      "invariant": "已经覆盖水位时返回同一快照，新增能力应延续该关系",
+      "observable": "通过 GET /v1/inspect 返回会话水位等待的业务结果",
+      "primary_mechanism": "snapshot_consistency",
+      "extension_seam_id": "fence",
+      "workflow_ids": [
+        "fence"
+      ],
+      "source_anchors": [
+        "fold/read_service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/read_service.py"
+        ],
+        "functions": [
+          "request"
+        ]
+      }
+    },
+    {
+      "id": "fence-2",
+      "task_type": "功能优化",
+      "capability_family": "按最低回执水位读分钟桶的行为扩展",
+      "subject": "query",
+      "state": "候选落后",
+      "invariant": "已经覆盖水位时返回同一快照，兼容已有动作的身份和水位",
+      "observable": "以原入口重放候选落后，再检查会话水位等待",
+      "primary_mechanism": "snapshot_consistency",
+      "extension_seam_id": "fence",
+      "workflow_ids": [
+        "fence"
+      ],
+      "source_anchors": [
+        "fold/read_service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/read_service.py"
+        ],
+        "functions": [
+          "request"
+        ]
+      }
+    },
+    {
+      "id": "fence-3",
+      "task_type": "质量保障",
+      "capability_family": "按最低回执水位读分钟桶的独立复验",
+      "subject": "query",
+      "state": "候选落后",
+      "invariant": "水位未覆盖即时报告待可读时需要可判定的失败证据",
+      "observable": "独立客户端记录接收和会话水位等待",
+      "primary_mechanism": "snapshot_consistency",
+      "extension_seam_id": "fence",
+      "workflow_ids": [
+        "fence"
+      ],
+      "source_anchors": [
+        "fold/read_service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/read_service.py"
+        ],
+        "functions": [
+          "request"
+        ]
+      }
+    },
+    {
+      "id": "fence-4",
+      "task_type": "项目维护",
+      "capability_family": "按最低回执水位读分钟桶的日常维护边界",
+      "subject": "query",
+      "state": "候选落后",
+      "invariant": "执行维护仍需做到已经覆盖水位时返回同一快照",
+      "observable": "记录候选落后期间维护前后会话水位等待",
+      "primary_mechanism": "snapshot_consistency",
+      "extension_seam_id": "fence",
+      "workflow_ids": [
+        "fence"
+      ],
+      "source_anchors": [
+        "fold/read_service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/read_service.py"
+        ],
+        "functions": [
+          "request"
+        ]
+      }
+    },
+    {
+      "id": "fence-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "按最低回执水位读分钟桶的观察与判断",
+      "subject": "query",
+      "state": "候选落后",
+      "invariant": "水位未覆盖即时报告待可读要能与合法的候选落后变化区分",
+      "observable": "用行级回执或两侧输出定位会话水位等待",
+      "primary_mechanism": "snapshot_consistency",
+      "extension_seam_id": "fence",
+      "workflow_ids": [
+        "fence"
+      ],
+      "source_anchors": [
+        "fold/read_service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/read_service.py"
+        ],
+        "functions": [
+          "request"
+        ]
+      }
+    },
+    {
+      "id": "proof-1",
+      "task_type": "功能开发",
+      "capability_family": "分块续核的新增能力",
+      "subject": "certificate",
+      "state": "目标提交前缀未齐",
+      "invariant": "前缀、回执和桶结果一致方通过，新增能力应延续该关系",
+      "observable": "通过 POST /v1/proofs 返回分块续核的业务结果",
+      "primary_mechanism": "snapshot_consistency",
+      "extension_seam_id": "proof",
+      "workflow_ids": [
+        "proof"
+      ],
+      "source_anchors": [
+        "fold/proofs.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/proofs.py"
+        ],
+        "functions": [
+          "compare"
+        ]
+      }
+    },
+    {
+      "id": "proof-2",
+      "task_type": "功能优化",
+      "capability_family": "核对冻结的两侧前缀的行为扩展",
+      "subject": "certificate",
+      "state": "目标提交前缀未齐",
+      "invariant": "前缀、回执和桶结果一致方通过，兼容已有动作的身份和水位",
+      "observable": "以原入口重放目标提交前缀未齐，再检查分块续核",
+      "primary_mechanism": "snapshot_consistency",
+      "extension_seam_id": "proof",
+      "workflow_ids": [
+        "proof"
+      ],
+      "source_anchors": [
+        "fold/proofs.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/proofs.py"
+        ],
+        "functions": [
+          "compare"
+        ]
+      }
+    },
+    {
+      "id": "proof-3",
+      "task_type": "质量保障",
+      "capability_family": "核对冻结的两侧前缀的独立复验",
+      "subject": "certificate",
+      "state": "目标提交前缀未齐",
+      "invariant": "应用未覆盖时凭据待定时需要可判定的失败证据",
+      "observable": "独立客户端记录接收和分块续核",
+      "primary_mechanism": "snapshot_consistency",
+      "extension_seam_id": "proof",
+      "workflow_ids": [
+        "proof"
+      ],
+      "source_anchors": [
+        "fold/proofs.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/proofs.py"
+        ],
+        "functions": [
+          "compare"
+        ]
+      }
+    },
+    {
+      "id": "proof-4",
+      "task_type": "项目维护",
+      "capability_family": "核对冻结的两侧前缀的日常维护边界",
+      "subject": "certificate",
+      "state": "目标提交前缀未齐",
+      "invariant": "执行维护仍需做到前缀、回执和桶结果一致方通过",
+      "observable": "记录目标提交前缀未齐期间维护前后分块续核",
+      "primary_mechanism": "snapshot_consistency",
+      "extension_seam_id": "proof",
+      "workflow_ids": [
+        "proof"
+      ],
+      "source_anchors": [
+        "fold/proofs.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/proofs.py"
+        ],
+        "functions": [
+          "compare"
+        ]
+      }
+    },
+    {
+      "id": "proof-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "核对冻结的两侧前缀的观察与判断",
+      "subject": "certificate",
+      "state": "目标提交前缀未齐",
+      "invariant": "应用未覆盖时凭据待定要能与合法的目标提交前缀未齐变化区分",
+      "observable": "用行级回执或两侧输出定位分块续核",
+      "primary_mechanism": "snapshot_consistency",
+      "extension_seam_id": "proof",
+      "workflow_ids": [
+        "proof"
+      ],
+      "source_anchors": [
+        "fold/proofs.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/proofs.py"
+        ],
+        "functions": [
+          "compare"
+        ]
+      }
+    },
+    {
+      "id": "switch_guard-1",
+      "task_type": "功能开发",
+      "capability_family": "短时门槛评估的新增能力",
+      "subject": "route",
+      "state": "凭据未通过",
+      "invariant": "引用本代核验并在容许差额内可切换，新增能力应延续该关系",
+      "observable": "通过 POST /v1/route 返回短时门槛评估的业务结果",
+      "primary_mechanism": "policy_rules",
+      "extension_seam_id": "switch_guard",
+      "workflow_ids": [
+        "switch_guard"
+      ],
+      "source_anchors": [
+        "fold/handoff.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/handoff.py"
+        ],
+        "functions": [
+          "switch"
+        ]
+      }
+    },
+    {
+      "id": "switch_guard-2",
+      "task_type": "功能优化",
+      "capability_family": "拒绝未经核验的换接的行为扩展",
+      "subject": "route",
+      "state": "凭据未通过",
+      "invariant": "引用本代核验并在容许差额内可切换，兼容已有动作的身份和水位",
+      "observable": "以原入口重放凭据未通过，再检查短时门槛评估",
+      "primary_mechanism": "policy_rules",
+      "extension_seam_id": "switch_guard",
+      "workflow_ids": [
+        "switch_guard"
+      ],
+      "source_anchors": [
+        "fold/handoff.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/handoff.py"
+        ],
+        "functions": [
+          "switch"
+        ]
+      }
+    },
+    {
+      "id": "switch_guard-3",
+      "task_type": "质量保障",
+      "capability_family": "拒绝未经核验的换接的独立复验",
+      "subject": "route",
+      "state": "凭据未通过",
+      "invariant": "候选未核验时读路不改变时需要可判定的失败证据",
+      "observable": "独立客户端记录接收和短时门槛评估",
+      "primary_mechanism": "policy_rules",
+      "extension_seam_id": "switch_guard",
+      "workflow_ids": [
+        "switch_guard"
+      ],
+      "source_anchors": [
+        "fold/handoff.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/handoff.py"
+        ],
+        "functions": [
+          "switch"
+        ]
+      }
+    },
+    {
+      "id": "switch_guard-4",
+      "task_type": "项目维护",
+      "capability_family": "拒绝未经核验的换接的日常维护边界",
+      "subject": "route",
+      "state": "凭据未通过",
+      "invariant": "执行维护仍需做到引用本代核验并在容许差额内可切换",
+      "observable": "记录凭据未通过期间维护前后短时门槛评估",
+      "primary_mechanism": "policy_rules",
+      "extension_seam_id": "switch_guard",
+      "workflow_ids": [
+        "switch_guard"
+      ],
+      "source_anchors": [
+        "fold/handoff.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/handoff.py"
+        ],
+        "functions": [
+          "switch"
+        ]
+      }
+    },
+    {
+      "id": "switch_guard-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "拒绝未经核验的换接的观察与判断",
+      "subject": "route",
+      "state": "凭据未通过",
+      "invariant": "候选未核验时读路不改变要能与合法的凭据未通过变化区分",
+      "observable": "用行级回执或两侧输出定位短时门槛评估",
+      "primary_mechanism": "policy_rules",
+      "extension_seam_id": "switch_guard",
+      "workflow_ids": [
+        "switch_guard"
+      ],
+      "source_anchors": [
+        "fold/handoff.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/handoff.py"
+        ],
+        "functions": [
+          "switch"
+        ]
+      }
+    },
+    {
+      "id": "switch-1",
+      "task_type": "功能开发",
+      "capability_family": "按区换接的新增能力",
+      "subject": "route",
+      "state": "旧读在途",
+      "invariant": "原始账签收保持稳定，后续读走新源且反向可换，新增能力应延续该关系",
+      "observable": "通过 POST /v1/route 返回按区换接的业务结果",
+      "primary_mechanism": "concurrency",
+      "extension_seam_id": "switch",
+      "workflow_ids": [
+        "switch"
+      ],
+      "source_anchors": [
+        "fold/handoff.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/handoff.py"
+        ],
+        "functions": [
+          "switch"
+        ]
+      }
+    },
+    {
+      "id": "switch-2",
+      "task_type": "功能优化",
+      "capability_family": "持续接收时双向换接的行为扩展",
+      "subject": "route",
+      "state": "旧读在途",
+      "invariant": "原始账签收保持稳定，后续读走新源且反向可换，兼容已有动作的身份和水位",
+      "observable": "以原入口重放旧读在途，再检查按区换接",
+      "primary_mechanism": "concurrency",
+      "extension_seam_id": "switch",
+      "workflow_ids": [
+        "switch"
+      ],
+      "source_anchors": [
+        "fold/handoff.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/handoff.py"
+        ],
+        "functions": [
+          "switch"
+        ]
+      }
+    },
+    {
+      "id": "switch-3",
+      "task_type": "质量保障",
+      "capability_family": "持续接收时双向换接的独立复验",
+      "subject": "route",
+      "state": "旧读在途",
+      "invariant": "读请求到达新代次时仍走原路时需要可判定的失败证据",
+      "observable": "独立客户端记录接收和按区换接",
+      "primary_mechanism": "concurrency",
+      "extension_seam_id": "switch",
+      "workflow_ids": [
+        "switch"
+      ],
+      "source_anchors": [
+        "fold/handoff.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/handoff.py"
+        ],
+        "functions": [
+          "switch"
+        ]
+      }
+    },
+    {
+      "id": "switch-4",
+      "task_type": "项目维护",
+      "capability_family": "持续接收时双向换接的日常维护边界",
+      "subject": "route",
+      "state": "旧读在途",
+      "invariant": "执行维护仍需做到原始账签收保持稳定，后续读走新源且反向可换",
+      "observable": "记录旧读在途期间维护前后按区换接",
+      "primary_mechanism": "concurrency",
+      "extension_seam_id": "switch",
+      "workflow_ids": [
+        "switch"
+      ],
+      "source_anchors": [
+        "fold/handoff.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/handoff.py"
+        ],
+        "functions": [
+          "switch"
+        ]
+      }
+    },
+    {
+      "id": "switch-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "持续接收时双向换接的观察与判断",
+      "subject": "route",
+      "state": "旧读在途",
+      "invariant": "读请求到达新代次时仍走原路要能与合法的旧读在途变化区分",
+      "observable": "用行级回执或两侧输出定位按区换接",
+      "primary_mechanism": "concurrency",
+      "extension_seam_id": "switch",
+      "workflow_ids": [
+        "switch"
+      ],
+      "source_anchors": [
+        "fold/handoff.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/handoff.py"
+        ],
+        "functions": [
+          "switch"
+        ]
+      }
+    },
+    {
+      "id": "reload-1",
+      "task_type": "功能开发",
+      "capability_family": "在途设定定位的新增能力",
+      "subject": "edition",
+      "state": "老设定与新设定共存",
+      "invariant": "随后请求使用新设定，在途读按旧设定结束，新增能力应延续该关系",
+      "observable": "通过 POST /v1/reload 返回在途设定定位的业务结果",
+      "primary_mechanism": "versioning_audit",
+      "extension_seam_id": "reload",
+      "workflow_ids": [
+        "reload"
+      ],
+      "source_anchors": [
+        "fold/settings.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/settings.py"
+        ],
+        "functions": [
+          "reload"
+        ]
+      }
+    },
+    {
+      "id": "reload-2",
+      "task_type": "功能优化",
+      "capability_family": "热重载读设置的行为扩展",
+      "subject": "edition",
+      "state": "老设定与新设定共存",
+      "invariant": "随后请求使用新设定，在途读按旧设定结束，兼容已有动作的身份和水位",
+      "observable": "以原入口重放老设定与新设定共存，再检查在途设定定位",
+      "primary_mechanism": "versioning_audit",
+      "extension_seam_id": "reload",
+      "workflow_ids": [
+        "reload"
+      ],
+      "source_anchors": [
+        "fold/settings.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/settings.py"
+        ],
+        "functions": [
+          "reload"
+        ]
+      }
+    },
+    {
+      "id": "reload-3",
+      "task_type": "质量保障",
+      "capability_family": "热重载读设置的独立复验",
+      "subject": "edition",
+      "state": "老设定与新设定共存",
+      "invariant": "调试延时变动影响旧读或阻断写时需要可判定的失败证据",
+      "observable": "独立客户端记录接收和在途设定定位",
+      "primary_mechanism": "versioning_audit",
+      "extension_seam_id": "reload",
+      "workflow_ids": [
+        "reload"
+      ],
+      "source_anchors": [
+        "fold/settings.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/settings.py"
+        ],
+        "functions": [
+          "reload"
+        ]
+      }
+    },
+    {
+      "id": "reload-4",
+      "task_type": "项目维护",
+      "capability_family": "热重载读设置的日常维护边界",
+      "subject": "edition",
+      "state": "老设定与新设定共存",
+      "invariant": "执行维护仍需做到随后请求使用新设定，在途读按旧设定结束",
+      "observable": "记录老设定与新设定共存期间维护前后在途设定定位",
+      "primary_mechanism": "versioning_audit",
+      "extension_seam_id": "reload",
+      "workflow_ids": [
+        "reload"
+      ],
+      "source_anchors": [
+        "fold/settings.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/settings.py"
+        ],
+        "functions": [
+          "reload"
+        ]
+      }
+    },
+    {
+      "id": "reload-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "热重载读设置的观察与判断",
+      "subject": "edition",
+      "state": "老设定与新设定共存",
+      "invariant": "调试延时变动影响旧读或阻断写要能与合法的老设定与新设定共存变化区分",
+      "observable": "用行级回执或两侧输出定位在途设定定位",
+      "primary_mechanism": "versioning_audit",
+      "extension_seam_id": "reload",
+      "workflow_ids": [
+        "reload"
+      ],
+      "source_anchors": [
+        "fold/settings.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/settings.py"
+        ],
+        "functions": [
+          "reload"
+        ]
+      }
+    },
+    {
+      "id": "pin-1",
+      "task_type": "功能开发",
+      "capability_family": "历史续页的新增能力",
+      "subject": "query",
+      "state": "在途请求横跨换接",
+      "invariant": "请求结束仍可辨识接单时的读源和水位，新增能力应延续该关系",
+      "observable": "通过 GET /v1/buckets 返回历史续页的业务结果",
+      "primary_mechanism": "snapshot_consistency",
+      "extension_seam_id": "pin",
+      "workflow_ids": [
+        "pin"
+      ],
+      "source_anchors": [
+        "fold/read_service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/read_service.py"
+        ],
+        "functions": [
+          "request"
+        ]
+      }
+    },
+    {
+      "id": "pin-2",
+      "task_type": "功能优化",
+      "capability_family": "在途读取固定快照的行为扩展",
+      "subject": "query",
+      "state": "在途请求横跨换接",
+      "invariant": "请求结束仍可辨识接单时的读源和水位，兼容已有动作的身份和水位",
+      "observable": "以原入口重放在途请求横跨换接，再检查历史续页",
+      "primary_mechanism": "snapshot_consistency",
+      "extension_seam_id": "pin",
+      "workflow_ids": [
+        "pin"
+      ],
+      "source_anchors": [
+        "fold/read_service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/read_service.py"
+        ],
+        "functions": [
+          "request"
+        ]
+      }
+    },
+    {
+      "id": "pin-3",
+      "task_type": "质量保障",
+      "capability_family": "在途读取固定快照的独立复验",
+      "subject": "query",
+      "state": "在途请求横跨换接",
+      "invariant": "并行热更导致半次响应换代时需要可判定的失败证据",
+      "observable": "独立客户端记录接收和历史续页",
+      "primary_mechanism": "snapshot_consistency",
+      "extension_seam_id": "pin",
+      "workflow_ids": [
+        "pin"
+      ],
+      "source_anchors": [
+        "fold/read_service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/read_service.py"
+        ],
+        "functions": [
+          "request"
+        ]
+      }
+    },
+    {
+      "id": "pin-4",
+      "task_type": "项目维护",
+      "capability_family": "在途读取固定快照的日常维护边界",
+      "subject": "query",
+      "state": "在途请求横跨换接",
+      "invariant": "执行维护仍需做到请求结束仍可辨识接单时的读源和水位",
+      "observable": "记录在途请求横跨换接期间维护前后历史续页",
+      "primary_mechanism": "snapshot_consistency",
+      "extension_seam_id": "pin",
+      "workflow_ids": [
+        "pin"
+      ],
+      "source_anchors": [
+        "fold/read_service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/read_service.py"
+        ],
+        "functions": [
+          "request"
+        ]
+      }
+    },
+    {
+      "id": "pin-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "在途读取固定快照的观察与判断",
+      "subject": "query",
+      "state": "在途请求横跨换接",
+      "invariant": "并行热更导致半次响应换代要能与合法的在途请求横跨换接变化区分",
+      "observable": "用行级回执或两侧输出定位历史续页",
+      "primary_mechanism": "snapshot_consistency",
+      "extension_seam_id": "pin",
+      "workflow_ids": [
+        "pin"
+      ],
+      "source_anchors": [
+        "fold/read_service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/read_service.py"
+        ],
+        "functions": [
+          "request"
+        ]
+      }
+    },
+    {
+      "id": "pause-1",
+      "task_type": "功能开发",
+      "capability_family": "追平停滞定位的新增能力",
+      "subject": "application",
+      "state": "受控暂缓",
+      "invariant": "暂停期间继续确认，解除后候选可核验，新增能力应延续该关系",
+      "observable": "通过 POST /v1/reload 返回追平停滞定位的业务结果",
+      "primary_mechanism": "recovery_rollback",
+      "extension_seam_id": "pause",
+      "workflow_ids": [
+        "pause"
+      ],
+      "source_anchors": [
+        "fold/calculator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/calculator.py"
+        ],
+        "functions": [
+          "calculate"
+        ]
+      }
+    },
+    {
+      "id": "pause-2",
+      "task_type": "功能优化",
+      "capability_family": "暂缓后继续应用的行为扩展",
+      "subject": "application",
+      "state": "受控暂缓",
+      "invariant": "暂停期间继续确认，解除后候选可核验，兼容已有动作的身份和水位",
+      "observable": "以原入口重放受控暂缓，再检查追平停滞定位",
+      "primary_mechanism": "recovery_rollback",
+      "extension_seam_id": "pause",
+      "workflow_ids": [
+        "pause"
+      ],
+      "source_anchors": [
+        "fold/calculator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/calculator.py"
+        ],
+        "functions": [
+          "calculate"
+        ]
+      }
+    },
+    {
+      "id": "pause-3",
+      "task_type": "质量保障",
+      "capability_family": "暂缓后继续应用的独立复验",
+      "subject": "application",
+      "state": "受控暂缓",
+      "invariant": "写入回执被错误地等待暂停侧时需要可判定的失败证据",
+      "observable": "独立客户端记录接收和追平停滞定位",
+      "primary_mechanism": "recovery_rollback",
+      "extension_seam_id": "pause",
+      "workflow_ids": [
+        "pause"
+      ],
+      "source_anchors": [
+        "fold/calculator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/calculator.py"
+        ],
+        "functions": [
+          "calculate"
+        ]
+      }
+    },
+    {
+      "id": "pause-4",
+      "task_type": "项目维护",
+      "capability_family": "暂缓后继续应用的日常维护边界",
+      "subject": "application",
+      "state": "受控暂缓",
+      "invariant": "执行维护仍需做到暂停期间继续确认，解除后候选可核验",
+      "observable": "记录受控暂缓期间维护前后追平停滞定位",
+      "primary_mechanism": "recovery_rollback",
+      "extension_seam_id": "pause",
+      "workflow_ids": [
+        "pause"
+      ],
+      "source_anchors": [
+        "fold/calculator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/calculator.py"
+        ],
+        "functions": [
+          "calculate"
+        ]
+      }
+    },
+    {
+      "id": "pause-5",
+      "task_type": "问题排查与诊断",
+      "capability_family": "暂缓后继续应用的观察与判断",
+      "subject": "application",
+      "state": "受控暂缓",
+      "invariant": "写入回执被错误地等待暂停侧要能与合法的受控暂缓变化区分",
+      "observable": "用行级回执或两侧输出定位追平停滞定位",
+      "primary_mechanism": "recovery_rollback",
+      "extension_seam_id": "pause",
+      "workflow_ids": [
+        "pause"
+      ],
+      "source_anchors": [
+        "fold/calculator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fold/calculator.py"
+        ],
+        "functions": [
+          "calculate"
+        ]
+      }
+    }
+  ]
+}
