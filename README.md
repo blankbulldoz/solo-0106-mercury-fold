@@ -19,6 +19,22 @@ docker compose run --rm -T --no-deps load python -m exercise.run --writers 8
 
 第一个命令展示重投、冲突、跨分钟修订、撤回、候选欠账、消费重投和追平后核验。第二个命令从独立负载容器执行并发初次写入、幂等重投、双向换接和热重载。输出确认数、客户端写入 P99、重叠统计、在途读的前后代次、最终双侧桶及不同类别的写入异常。若要保留完整的客户端开始/结束时刻和回执，将本地目录挂到负载容器并传入容器内的 `--trace` 路径。演练产生持久的合成数据，`docker compose down` 保留命名卷。并发演练会暂时修改配置、递增读路代次并换回启动时读源，宜单独运行。
 
+### 值班排查：业务扣减还是已发出未应用
+
+「某分钟桶少了一笔」的现场排查入口。八路写入全程不停，一次演练依次建立三段现场：
+
+```sh
+./exercise/triage.sh
+docker compose run --rm -T --no-deps -v "$PWD/evidence:/evidence" load \
+    python -m exercise.triage --writers 8 --out /evidence/triage.json
+```
+
+- `control`：只有合法的负值更正、跨分钟迁移和撤回，全部被正常应用。
+- `lag`：先暂缓应用，再提交同样的更正；发放线追平而应用线落后，复现「少一笔」。
+- `recovery`：放开暂缓，等滚算追平且欠账回到凭据允许范围，重新核验并换接。
+
+每个现场都在「触发 → 证据取齐」15 秒预算内，用同水位的两侧查询、相邻两个分钟桶、`POST /v1/proofs` 和两侧原始行证明判断。证据写到 `evidence/triage.json`，含逐次调用的状态码与起止时刻、背景水位采样、客户端回执。加 `--restart`（或容器外的 `exercise/restart-gate.sh`）可在应用落后窗口内重启发放与滚算，验证重启不会替应用线补课。详见 `PROJECT_SPEC.md` 的「现场排查」一节。
+
 ## JSON 接口
 
 | 方法和路径 | 使用方式 |
