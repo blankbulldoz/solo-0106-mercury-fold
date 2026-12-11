@@ -37,6 +37,17 @@
           <h2 id="handoff-heading">读源交接</h2>
           <p id="proof">还没有核验记录</p>
           <div class="action-row"><button id="prove">核对共同水位</button><button class="quiet" id="switch" disabled>换接读源</button></div>
+          <div class="verification" aria-labelledby="verify-heading">
+            <h3 id="verify-heading">分块续核 · 冻结水位整桶核验</h3>
+            <p id="verify-state">尚未开始</p>
+            <div class="verify-meter" aria-hidden="true"><span id="verify-fill"></span></div>
+            <p id="verify-detail" class="verify-detail">接班后可从已提交进度继续，始终核对同一水位。</p>
+            <form id="verify-form" class="reload">
+              <label>冻结水位 <input type="number" name="at" min="0" required></label>
+              <label>每轮桶数 <input type="number" name="batch" min="1" max="200" value="128" required></label>
+              <div class="action-row"><button type="submit" id="verify-advance">开始/推进一轮</button><button type="button" class="quiet" id="verify-resume">续核最近进度</button></div>
+            </form>
+          </div>
           <form id="reload" class="reload">
             <label>读请求调试延时（毫秒） <input type="number" name="query_delay_ms" min="0" max="500" required></label>
             <label>核验允许落后（条） <input type="number" name="max_lag" min="0" max="32" required></label>

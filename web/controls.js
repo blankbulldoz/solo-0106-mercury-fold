@@ -1,4 +1,5 @@
 import {$, api, lanes, notice, seconds} from './client.js';
+import {renderVerification} from './verification.js';
 
 let panel;
 export async function refreshPanel() {
@@ -27,6 +28,7 @@ export async function refreshPanel() {
     li.append(label,time);
     return li;
   }));
+  renderVerification(panel.last_verification);
 }
 export async function bindControls(run) {
   $('prove').onclick = () => run(async () => {

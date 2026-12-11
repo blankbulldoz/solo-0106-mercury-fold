@@ -1,0 +1,116 @@
+{
+  "drills": [
+    {
+      "name": "resumable-full-bucket",
+      "frozen_water": 640,
+      "seed_buckets": 640,
+      "reference": {
+        "status": "match",
+        "source_count": 640,
+        "rollup_count": 640,
+        "source_buckets": "0b048ff898bd55dec7b93c80cb27cc0c55e6fdce41a392000ca089f7bc412a2b",
+        "rollup_buckets": "0b048ff898bd55dec7b93c80cb27cc0c55e6fdce41a392000ca089f7bc412a2b",
+        "source_receipts": "be7b567b4f19507f201447b61d809a41d5fc713508267a874f6f77e0c94cfa02",
+        "rollup_receipts": "be7b567b4f19507f201447b61d809a41d5fc713508267a874f6f77e0c94cfa02"
+      },
+      "checkpoint_after_partial": {
+        "checked": 256,
+        "total": 640,
+        "last_area": "drill-2bf545f8ae-area",
+        "last_minute": 1767240900
+      },
+      "concurrent_writes": 382,
+      "edited_sample_revisions": [
+        810,
+        1018,
+        1021
+      ],
+      "progress_survived_reloads": {
+        "checked": 256,
+        "total": 640,
+        "last_area": "drill-2bf545f8ae-area",
+        "last_minute": 1767240900
+      },
+      "progress_survived_restart": {
+        "checked": 256,
+        "total": 640,
+        "last_area": "drill-2bf545f8ae-area",
+        "last_minute": 1767240900
+      },
+      "finished": {
+        "id": 1,
+        "status": "passed",
+        "water": 640,
+        "certificate_id": 2,
+        "source_receipts": "be7b567b4f19507f201447b61d809a41d5fc713508267a874f6f77e0c94cfa02",
+        "rollup_receipts": "be7b567b4f19507f201447b61d809a41d5fc713508267a874f6f77e0c94cfa02",
+        "source_buckets": "0b048ff898bd55dec7b93c80cb27cc0c55e6fdce41a392000ca089f7bc412a2b",
+        "rollup_buckets": "0b048ff898bd55dec7b93c80cb27cc0c55e6fdce41a392000ca089f7bc412a2b"
+      },
+      "finished_progress": {
+        "checked": 640,
+        "total": 640,
+        "last_area": "drill-2bf545f8ae-area",
+        "last_minute": 1767263940
+      },
+      "full_proof": {
+        "source_count": 640,
+        "rollup_count": 640,
+        "source_buckets": "0b048ff898bd55dec7b93c80cb27cc0c55e6fdce41a392000ca089f7bc412a2b",
+        "rollup_buckets": "0b048ff898bd55dec7b93c80cb27cc0c55e6fdce41a392000ca089f7bc412a2b",
+        "source_receipts": "be7b567b4f19507f201447b61d809a41d5fc713508267a874f6f77e0c94cfa02",
+        "rollup_receipts": "be7b567b4f19507f201447b61d809a41d5fc713508267a874f6f77e0c94cfa02"
+      },
+      "bucket_rows_equal": true,
+      "bucket_rows": 640,
+      "stale_certificate_rejected": {
+        "code": "certificate_too_old",
+        "water": 1025,
+        "certified": 640,
+        "applied": 1025
+      },
+      "route_after_takeover": {
+        "lane": "rollup",
+        "epoch": 2,
+        "edition": 3,
+        "query_delay_ms": 0,
+        "hold": false,
+        "max_lag": 16
+      },
+      "route_restored": "journal",
+      "verification_request_p95_ms": 14.197,
+      "verification_request_count": 8
+    },
+    {
+      "name": "target-not-caught-up",
+      "pending_run": {
+        "id": 2,
+        "water": 1065,
+        "checked": 0
+      },
+      "recovered_after_restart": {
+        "checked": 0,
+        "total": 687,
+        "last_area": null,
+        "last_minute": null
+      },
+      "still_pending_after_restart": true,
+      "completed_run": {
+        "id": 2,
+        "status": "passed",
+        "progress": {
+          "checked": 687,
+          "total": 687,
+          "last_area": "lag-e7203f86f7-area",
+          "last_minute": 1767236940
+        },
+        "certificate_id": 6
+      }
+    }
+  ],
+  "verification_request_p95_ms": 9.578,
+  "verification_request_count": 56,
+  "overall_request_p95_ms": 28.384,
+  "overall_request_count": 1147,
+  "latency_limit_ms": 300.0
+}

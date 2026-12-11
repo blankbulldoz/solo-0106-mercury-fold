@@ -25,3 +25,28 @@ CREATE TABLE operators (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, kind text NOT NULL,
   details jsonb NOT NULL, made_at timestamptz DEFAULT now()
 );
+-- 分块续核：一次核验绑定一个冻结水位，进度可在接班或热重载后继续
+CREATE TABLE verification_runs (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  epoch integer NOT NULL,
+  water bigint NOT NULL,
+  status text NOT NULL CHECK (status IN ('running','different','passed')),
+  last_area text,
+  last_minute bigint,
+  checked_buckets bigint NOT NULL DEFAULT 0,
+  total_buckets bigint,
+  source_receipts text,
+  rollup_receipts text,
+  source_buckets text,
+  rollup_buckets text,
+  certificate_id bigint REFERENCES certificates(id),
+  mismatch jsonb,
+  made_at timestamptz DEFAULT now(),
+  updated_at timestamptz DEFAULT now(),
+  CHECK ((status = 'running') = (certificate_id IS NULL)),
+  CONSTRAINT verification_runs_running_check
+    CHECK (status <> 'running' OR last_area IS NOT NULL OR checked_buckets = 0),
+  CONSTRAINT verification_runs_passed_check
+    CHECK (status <> 'passed' OR checked_buckets = total_buckets)
+);
+CREATE INDEX verification_runs_status ON verification_runs (status, id);
