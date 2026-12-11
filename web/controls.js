@@ -7,7 +7,7 @@ export async function refreshPanel() {
   $('source-water').textContent = panel.source_water;
   $('sent-water').textContent = `发放水位 ${panel.sent_water}`;
   $('rollup-water').textContent = panel.rollup_water;
-  $('lag').textContent = `应用差额 ${panel.source_water - panel.rollup_water} · 重投 ${panel.duplicates}`;
+  $('lag').textContent = `应用差额 ${panel.source_water - panel.rollup_water} · 重投 ${panel.duplicates} · 合并 ${panel.merge_count}`;
   $('lane').textContent = lanes[route.lane];
   $('epoch').textContent = `读路代次 ${route.epoch} · 设置版本 ${route.edition}`;
   const settings = $('reload').elements;
@@ -17,7 +17,7 @@ export async function refreshPanel() {
   const proof = panel.last_proof;
   $('proof').textContent = proof ? `水位 ${proof.water} · ${proof.passed ? '两侧一致' : proof.details.status === 'pending' ? '候选尚未到线' : '发现差异'} · 核验 #${proof.id}` : '还没有核验记录';
   $('switch').disabled = !proof?.passed || proof.epoch !== route.epoch;
-  const labels = {proof:'核对水位',switch:'读源换接',reload:'热重载'};
+  const labels = {proof:'核对水位',switch:'读源换接',reload:'热重载',merge:'重复采样合并'};
   $('timeline').replaceChildren(...panel.timeline.map(item => {
     const li = document.createElement('li');
     const label = document.createElement('span');
@@ -69,6 +69,22 @@ export async function bindControls(run) {
       const receipt = await api('/v1/revisions',{sample:data.get('sample'),token:data.get('token'),expect:Number(data.get('expect')),area:data.get('area'),second:seconds(data.get('second')),units:units === null ? null : Number(units)});
       await refreshPanel();
       notice(`${receipt.replay ? '原回执' : '写入成功'} · 水位 ${receipt.seq} · 修订 ${receipt.rev}`);
+    });
+  };
+  const mergeForm = $('merge');
+  mergeForm.onsubmit = event => {
+    event.preventDefault();
+    run(async () => {
+      const data = new FormData(mergeForm);
+      const rawUnits = data.get('units');
+      const units = data.has('withdraw') || rawUnits === '' ? null : Number(rawUnits);
+      const receipt = await api('/v1/merges', {
+        token: data.get('token'), primary: data.get('primary'), secondary: data.get('secondary'),
+        primary_rev: Number(data.get('primary_rev')), secondary_rev: Number(data.get('secondary_rev')),
+        area: data.get('area'), second: seconds(data.get('second')), units
+      });
+      await refreshPanel();
+      notice(`${receipt.replay ? '原合并回执' : '合并成功'} · 水位 ${receipt.seq} · 主号修订 ${receipt.rev} · ${receipt.primary} 吸收 ${receipt.secondary}`);
     });
   };
 }

@@ -11,8 +11,12 @@ from fold.shared import ZERO_DIGEST, checksum
 def identity(db, seq, mirror):
     if not seq:
         return ZERO_DIGEST
-    query = 'SELECT digest FROM application WHERE seq=%s' if mirror else 'SELECT digest FROM revisions WHERE seq=%s'
-    row = db.execute(query, (seq,)).fetchone()
+    if mirror:
+        row = db.execute('SELECT digest FROM application WHERE seq=%s', (seq,)).fetchone()
+    else:
+        row = db.execute('SELECT digest FROM revisions WHERE seq=%s', (seq,)).fetchone()
+        if row is None:
+            row = db.execute('SELECT digest FROM merges WHERE seq=%s', (seq,)).fetchone()
     return row['digest'] if row else None
 
 

@@ -7,6 +7,16 @@ CREATE TABLE revisions (
   UNIQUE(sample, rev)
 );
 CREATE INDEX sample_versions ON revisions (sample, seq DESC);
+-- 合并重复采样：一条合并占一个全局接收号，与修订共用水位与回执链
+CREATE TABLE merges (
+  seq bigint PRIMARY KEY, token text UNIQUE NOT NULL,
+  primary_sample text NOT NULL, secondary_sample text NOT NULL,
+  primary_rev integer NOT NULL, secondary_rev integer NOT NULL,
+  area text NOT NULL, second bigint NOT NULL, units integer,
+  body jsonb NOT NULL, previous jsonb, digest text NOT NULL
+);
+CREATE INDEX merge_primary ON merges (primary_sample, seq DESC);
+CREATE INDEX merge_secondary ON merges (secondary_sample, seq DESC);
 CREATE TABLE emitted (singleton bool PRIMARY KEY DEFAULT true CHECK (singleton), water bigint NOT NULL);
 INSERT INTO emitted VALUES (true, 0);
 CREATE TABLE settings (

@@ -59,6 +59,21 @@
           <button>写入</button>
         </form>
       </section>
+      <section class="traces entry">
+        <div class="section-top"><h2>合并重复采样</h2><span>副号自合并水位起冻结</span></div>
+        <form id="merge" class="query">
+          <label>主号 <input name="primary" maxlength="72" required></label>
+          <label>副号 <input name="secondary" maxlength="72" required></label>
+          <label>主号核对修订 <input type="number" name="primary_rev" min="1" required></label>
+          <label>副号核对修订 <input type="number" name="secondary_rev" min="1" required></label>
+          <label>重投令牌 <input name="token" maxlength="72" required></label>
+          <label>保留采样区 <input name="area" maxlength="72" required></label>
+          <label>保留采样时间（UTC） <input name="second" type="datetime-local" step="1" required></label>
+          <label>保留单位数 <input type="number" name="units" min="-1000000" max="1000000"></label>
+          <label class="toggle"><input type="checkbox" name="withdraw">主号一并撤回（留空单位）</label>
+          <button>提交合并</button>
+        </form>
+      </section>
     </div>
   </main>
   <script type="module" src="/board.js"></script>
