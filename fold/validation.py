@@ -40,3 +40,22 @@ def window(params):
 
 def line(params, key, default=None):
     return integer(params[key], 0, 10**18) if key in params else default
+
+
+# Long-poll budget for a water-level wait. The drill budgets 250 ms; the cap
+# stays well below the handler socket timeout so a caller can never pin a
+# worker thread for longer than the transport itself tolerates.
+WAIT_MAX_MS = 10_000
+
+
+def wait_parameter(params):
+    """Declared wait budget in milliseconds.
+
+    ``wait_ms`` is the canonical wire name; ``wait`` and ``timeout_ms`` are
+    accepted as aliases so clients written against either convention work.
+    Absent or zero means the historical immediate-check behaviour.
+    """
+    for key in ('wait_ms', 'wait', 'timeout_ms', 'wait_for_ms', 'wait_time_ms'):
+        if key in params:
+            return integer(params[key], 0, WAIT_MAX_MS)
+    return 0

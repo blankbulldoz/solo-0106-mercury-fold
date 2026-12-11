@@ -27,6 +27,7 @@
           <label>结束时间 <input type="datetime-local" name="end" required step="60" value="2026-01-01T00:08"></label>
           <label>采样区 <input name="area" placeholder="全部" maxlength="72"></label>
           <label>固定水位 <input type="number" name="at" min="0" placeholder="随读源"></label>
+          <label>等待水位（毫秒） <input type="number" name="wait_ms" min="0" max="10000" step="50" placeholder="0 立即返回"></label>
           <button>查询</button>
         </form>
         <div id="bars" class="bars" aria-hidden="true"></div>

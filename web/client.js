@@ -5,7 +5,15 @@ export async function api(path, body) {
   const options = body === undefined ? {} : {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
   const response = await fetch(path, options);
   const result = await response.json();
-  if (!response.ok) throw Error(errors[result.code] || `请求失败（${response.status}）`);
+  if (!response.ok) {
+    const error = new Error(errors[result.code] || `请求失败（${response.status}）`);
+    error.payload = result;
+    if (result.code === 'water_pending') {
+      const waited = result.waited_ms != null ? `，已等 ${result.waited_ms} ms` : '（未等候）';
+      error.message += `：${lanes[result.lane] || result.lane}可读水位 ${result.water} / 所需 ${result.required}${waited}`;
+    }
+    throw error;
+  }
   return result;
 }
 export function notice(text, error=false) {

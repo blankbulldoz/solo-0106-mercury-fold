@@ -1,11 +1,13 @@
 import json
+import select
+import socket
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, urlsplit
 
 import psycopg
 from psycopg_pool import PoolTimeout
 
-from fold.errors import Reject
+from fold.errors import ClientGone, Reject
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -37,6 +39,20 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(encoded)
 
+    def peer_gone(self):
+        """Non-blocking check for early caller disconnect during a long wait.
+
+        A readable socket with an empty peek means FIN; a reset raises. Data
+        already pipelined by the client is left untouched (peek only).
+        """
+        try:
+            readable, _, _ = select.select([self.connection], [], [], 0)
+            if not readable:
+                return False
+            return self.connection.recv(1, socket.MSG_PEEK) == b''
+        except OSError:
+            return True
+
     def exchange(self):
         location = urlsplit(self.path)
         try:
@@ -45,6 +61,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise Reject(400, 'unique_parameters_required')
             params = {key: items[0] for key, items in values.items()}
             self.server.api.handle(self, location.path, params)
+        except ClientGone:
+            self.close_connection = True
         except Reject as exc:
             if self.command == 'POST':
                 self.close_connection = True

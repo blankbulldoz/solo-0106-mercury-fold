@@ -6,7 +6,7 @@ from fold.read_service import request
 from fold.revisions import history, submit
 from fold.settings import reload
 from fold.status import panel
-from fold.validation import identifier, integer, line, revision, window
+from fold.validation import identifier, integer, line, revision, wait_parameter, window
 
 
 class API:
@@ -17,14 +17,14 @@ class API:
         if http.command == 'GET' and path in STATIC:
             http.send(200, *asset(path))
         elif http.command == 'GET':
-            http.send(200, self.get(path, params))
+            http.send(200, self.get(http, path, params))
         elif path in {'/v1/revisions', '/v1/proofs', '/v1/route', '/v1/reload'}:
             status, output = self.post(path, http.content())
             http.send(status, output)
         else:
             raise Reject(404, 'unknown_endpoint')
 
-    def get(self, path, params):
+    def get(self, http, path, params):
         if path == '/health':
             with self.stores.journal.connection() as db:
                 db.execute('SELECT 1')
@@ -35,7 +35,10 @@ class API:
             lane = params.get('lane') if path == '/v1/inspect' else None
             if path == '/v1/inspect' and lane not in ('journal', 'rollup'):
                 raise Reject(400, 'invalid_lane')
-            return request(self.stores, window(params), line(params, 'at'), line(params, 'minimum', 0), lane)
+            wait_ms = wait_parameter(params)
+            watch = http.peer_gone if wait_ms > 0 else None
+            return request(self.stores, window(params), line(params, 'at'),
+                           line(params, 'minimum', 0), lane, wait_ms, watch)
         if path == '/v1/revisions':
             limit = integer(params.get('limit', 50), 1, 200)
             sample = identifier(params['sample']) if 'sample' in params else None

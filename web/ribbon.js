@@ -3,9 +3,13 @@ import {$, api, lanes, seconds} from './client.js';
 export async function ribbon() {
   const form = new FormData($('query'));
   const query = new URLSearchParams({start:seconds(form.get('start')),end:seconds(form.get('end'))});
-  for (const key of ['area','at']) if (form.get(key)) query.set(key,form.get(key));
+  for (const key of ['area','at','wait_ms']) {
+    const value = form.get(key);
+    if (value !== null && String(value).trim() !== '' && Number(value) > 0) query.set(key, value);
+  }
   const result = await api(`/v1/buckets?${query}`);
-  $('waterline').textContent = `${lanes[result.lane]} · 水位 ${result.water} · 代次 ${result.epoch} · ${result.buckets.length} 条`;
+  const waited = result.waited_ms ? ` · 等候 ${result.waited_ms} ms` : '';
+  $('waterline').textContent = `${lanes[result.lane]} · 水位 ${result.water} · 代次 ${result.epoch} · ${result.buckets.length} 条${waited}`;
   $('rows').replaceChildren();
   $('bars').replaceChildren();
   if (!result.buckets.length) {
