@@ -1,0 +1,43 @@
+{
+  "schema": "mercury-acceptance/v1",
+  "mode": "fixture",
+  "run_id": "fixture-empty",
+  "api_base": "fixture://controlled",
+  "writers": 8,
+  "started_at": "2026-01-01T00:00:00.000Z",
+  "duration_seconds": 0.2,
+  "budget_seconds": 45,
+  "clock": "seconds_since_run_start",
+  "prefix": "fixempty",
+  "area": "fixaccept-mig",
+  "window": {
+    "start": 1767225600,
+    "end": 1767225900,
+    "area": "fixaccept-mig"
+  },
+  "windows": {
+    "forward": {
+      "label": "forward",
+      "start": 0.0,
+      "end": 0.1,
+      "attempts": 0
+    },
+    "reload": {
+      "label": "reload",
+      "start": 0.0,
+      "end": 0.1,
+      "attempts": 0
+    },
+    "rollback": {
+      "label": "rollback",
+      "start": 0.0,
+      "end": 0.1,
+      "attempts": 0
+    }
+  },
+  "generations": {},
+  "anchor": {},
+  "receipts": [],
+  "write_rows": [],
+  "reads": []
+}
