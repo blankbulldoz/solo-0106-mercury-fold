@@ -8,3 +8,9 @@ CREATE TABLE bucket_step (
   PRIMARY KEY(area, minute, seq), CHECK(n > 0 OR total = 0)
 );
 CREATE INDEX bucket_prefix ON bucket_step (seq);
+CREATE TABLE member_step (
+  area text NOT NULL, minute bigint NOT NULL, sample text NOT NULL,
+  seq bigint NOT NULL REFERENCES application(seq),
+  rev integer NOT NULL, units integer,
+  PRIMARY KEY(area, minute, sample, seq)
+);

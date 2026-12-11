@@ -31,6 +31,12 @@
         </form>
         <div id="bars" class="bars" aria-hidden="true"></div>
         <div class="scroll"><table><caption id="waterline">等待读取</caption><thead><tr><th>分钟</th><th>采样区</th><th>有效样本</th><th>单位合计</th></tr></thead><tbody id="rows"></tbody></table></div>
+        <section id="drill" class="drill" hidden>
+          <div class="section-top"><h2 id="drill-title">桶内采样</h2><button id="drill-close" class="quiet" type="button">关闭</button></div>
+          <p id="drill-status" class="drill-status"></p>
+          <div class="scroll"><table><thead><tr><th>采样标识</th><th>修订</th><th>单位数</th></tr></thead><tbody id="drill-rows"></tbody></table></div>
+          <div class="action-row"><button id="drill-more" class="quiet" type="button" disabled>下一页</button></div>
+        </section>
       </section>
       <aside>
         <section class="operation" aria-labelledby="handoff-heading">

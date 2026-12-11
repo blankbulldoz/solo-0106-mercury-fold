@@ -26,6 +26,7 @@ docker compose run --rm -T --no-deps load python -m exercise.run --writers 8
 | `POST /v1/revisions` | `sample`、`token`、`expect`、`area`、UTC Unix 秒 `second` 和有符号 `units`。空单位值表示撤回。成功返回 `seq`、`rev` 和 `replay`。 |
 | `GET /v1/revisions` | 按 `after` 回执线、`limit`（1–200）和可选 `sample` 查修订。 |
 | `GET /v1/buckets` | 整分钟 Unix 秒 `start` 和 `end`，区间最多一天。可传 `area`、固定水位 `at` 或最低水位 `minimum`。 |
+| `GET /v1/bucket/samples` | 钻取单桶：必传 `area` 和整分钟 `minute`，可选 `at` 与 `limit`（1–200，默认 25）。返回该水位实际参与的 `sample`、`rev`、`units` 及续页令牌 `next`。 |
 | `GET /v1/inspect` | 与聚合查询相同的参数，另传 `lane=journal` 或 `lane=rollup` 以直接核验。 |
 | `GET /v1/panel` | 当前路由、设置、两侧水位、最近核验和操作记录。 |
 | `POST /v1/proofs` | 可传 `at`，省略时核对原始账当前水位。返回 `passed`、状态和凭据号。 |
@@ -35,6 +36,8 @@ docker compose run --rm -T --no-deps load python -m exercise.run --writers 8
 修订示例使用 `{"sample":"probe-7","token":"probe-7.0","expect":0,"area":"estuary","second":1767225659,"units":11}`。把同一采样改到下一分钟可提交 `{"sample":"probe-7","token":"probe-7.1","expect":1,"area":"estuary","second":1767225660,"units":-4}`。
 
 201 是首次持久回执，200 可表示重投同一回执。409 按 `code` 区分业务冲突与控制冲突。425 表示所选目标的水位暂未可读，响应附可读及所需水位。读取同一回执线可用于复算。服务本身可重新启动，暂缓应用属于持久控制状态。
+
+桶内钻取按采样号字典序分页。首页固定所用水位并签发 `next` 续页令牌，令牌绑定水位、采样区、分钟和续页位置；续页由当前读源在同一水位接着取，读路换接或回切后不受影响。候选账尚未到该水位时返回 425 并保留原续页位置（`page`），待面板水位追平后用原令牌重试即可。同值采样各占一条，有效零值在列，已撤回或已迁出的采样不出现。已有部署升级滚算账结构后执行一次 `python -m fold.migrate`，按原始账回填成员历程。
 
 ## 结构
 

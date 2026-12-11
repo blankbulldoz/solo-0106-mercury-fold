@@ -1,4 +1,4 @@
-from fold.deltas import contributions
+from fold.deltas import contributions, membership
 from fold.shared import ZERO_DIGEST, checksum
 
 
@@ -23,4 +23,7 @@ def consume(db, redis_id, event):
         n, total = (last['n'], last['total']) if last else (0, 0)
         db.execute('INSERT INTO bucket_step VALUES (%s,%s,%s,%s,%s)',
                    (area, minute, seq, n + count, total + units))
+    for (area, minute), units in membership(event['previous'], body).items():
+        db.execute('INSERT INTO member_step VALUES (%s,%s,%s,%s,%s,%s)',
+                   (area, minute, body['sample'], seq, event['rev'], units))
     db.execute('UPDATE applied_cursor SET water=%s, redis_id=%s', (seq, redis_id))

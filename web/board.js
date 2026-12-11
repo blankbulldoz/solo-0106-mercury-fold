@@ -1,5 +1,6 @@
 import {$, notice} from './client.js';
 import {bindControls, refreshPanel} from './controls.js';
+import {bindDrill} from './drilldown.js';
 import {ribbon} from './ribbon.js';
 
 async function run(action) {
@@ -10,4 +11,5 @@ async function run(action) {
 $('refresh').onclick = () => run(async () => { await refreshPanel(); await ribbon(); });
 $('query').onsubmit = event => { event.preventDefault(); run(ribbon); };
 bindControls(run);
+bindDrill();
 $('refresh').click();

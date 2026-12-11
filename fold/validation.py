@@ -38,5 +38,15 @@ def window(params):
     return params.get('area') and identifier(params['area']), start, end
 
 
+def bucket(params):
+    area = identifier(params['area']) if 'area' in params else None
+    minute = None
+    if 'minute' in params:
+        minute = integer(params['minute'], 0, MAX_SEC - 60)
+        if minute % 60:
+            raise Reject(400, 'minute_edges_required')
+    return area, minute
+
+
 def line(params, key, default=None):
     return integer(params[key], 0, 10**18) if key in params else default

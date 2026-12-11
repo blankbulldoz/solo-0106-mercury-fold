@@ -2,11 +2,11 @@ from fold.assets import STATIC, asset
 from fold.errors import Reject
 from fold.handoff import switch
 from fold.proofs import compare
-from fold.read_service import request
+from fold.read_service import request, samples
 from fold.revisions import history, submit
 from fold.settings import reload
 from fold.status import panel
-from fold.validation import identifier, integer, line, revision, window
+from fold.validation import bucket, identifier, integer, line, revision, window
 
 
 class API:
@@ -36,6 +36,10 @@ class API:
             if path == '/v1/inspect' and lane not in ('journal', 'rollup'):
                 raise Reject(400, 'invalid_lane')
             return request(self.stores, window(params), line(params, 'at'), line(params, 'minimum', 0), lane)
+        if path == '/v1/bucket/samples':
+            area, minute = bucket(params)
+            limit = integer(params.get('limit', 25), 1, 200)
+            return samples(self.stores, area, minute, line(params, 'at'), limit, params.get('page'))
         if path == '/v1/revisions':
             limit = integer(params.get('limit', 50), 1, 200)
             sample = identifier(params['sample']) if 'sample' in params else None
