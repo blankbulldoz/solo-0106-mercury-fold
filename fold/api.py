@@ -2,6 +2,7 @@ from fold.assets import STATIC, asset
 from fold.errors import Reject
 from fold.handoff import switch
 from fold.proofs import compare
+from fold.reconcile import request as reconcile_request
 from fold.read_service import request
 from fold.revisions import history, submit
 from fold.settings import reload
@@ -36,6 +37,8 @@ class API:
             if path == '/v1/inspect' and lane not in ('journal', 'rollup'):
                 raise Reject(400, 'invalid_lane')
             return request(self.stores, window(params), line(params, 'at'), line(params, 'minimum', 0), lane)
+        if path == '/v1/reconcile':
+            return reconcile_request(self.stores, params)
         if path == '/v1/revisions':
             limit = integer(params.get('limit', 50), 1, 200)
             sample = identifier(params['sample']) if 'sample' in params else None
