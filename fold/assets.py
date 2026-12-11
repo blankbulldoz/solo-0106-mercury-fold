@@ -3,7 +3,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent / 'web'
 STATIC = {'/': ('board.html', 'text/html'), '/board.css': ('board.css', 'text/css'),
           '/board.js': ('board.js', 'text/javascript'), '/ribbon.js': ('ribbon.js', 'text/javascript'),
-          '/controls.js': ('controls.js', 'text/javascript'), '/client.js': ('client.js', 'text/javascript')}
+          '/controls.js': ('controls.js', 'text/javascript'), '/client.js': ('client.js', 'text/javascript'),
+          '/reclaim.js': ('reclaim.js', 'text/javascript')}
 
 
 def asset(path):

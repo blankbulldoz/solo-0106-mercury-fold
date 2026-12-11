@@ -3,6 +3,7 @@ from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, urlsplit
 
 import psycopg
+import redis
 from psycopg_pool import PoolTimeout
 
 from fold.errors import Reject
@@ -52,8 +53,17 @@ class Handler(BaseHTTPRequestHandler):
         except (psycopg.Error, PoolTimeout) as exc:
             self.log_error('Database request failed: %s', exc)
             self.send(503, {'code': 'storage_unavailable'})
+        except redis.RedisError as exc:
+            self.log_error('Message bus request failed: %s', exc)
+            self.send(503, {'code': 'bus_unavailable',
+                            'message': 'Redis 修订流暂不可用，回收或读取未完成；请恢复总线后重试。'})
         except ValueError:
             self.send(400, {'code': 'invalid_parameters'})
+        except Exception as exc:  # 值班客户端必须收到可判定的 JSON 结果而非断连
+            self.log_error('Unhandled request failure: %s', exc)
+            self.send(500, {'code': 'internal_error',
+                            'message': '服务内部错误，本次操作未确认完成；请查看服务日志后重试。',
+                            'error': type(exc).__name__})
 
     def run_exchange(self):
         self.connection.settimeout(8)

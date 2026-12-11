@@ -25,3 +25,18 @@ CREATE TABLE operators (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, kind text NOT NULL,
   details jsonb NOT NULL, made_at timestamptz DEFAULT now()
 );
+CREATE TABLE reclaim_plans (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  token text UNIQUE NOT NULL,
+  status text NOT NULL DEFAULT 'planned' CHECK (status IN ('planned', 'completed', 'failed')),
+  mode text NOT NULL DEFAULT 'frozen_plan',
+  boundary_seq bigint NOT NULL,
+  stream_key text NOT NULL,
+  fingerprint text NOT NULL,
+  candidates jsonb NOT NULL,
+  preview jsonb NOT NULL,
+  result jsonb,
+  created_at timestamptz DEFAULT now(),
+  executed_at timestamptz
+);
+CREATE INDEX reclaim_plans_latest ON reclaim_plans (id DESC);

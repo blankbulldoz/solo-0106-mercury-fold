@@ -17,12 +17,15 @@ export async function refreshPanel() {
   const proof = panel.last_proof;
   $('proof').textContent = proof ? `水位 ${proof.water} · ${proof.passed ? '两侧一致' : proof.details.status === 'pending' ? '候选尚未到线' : '发现差异'} · 核验 #${proof.id}` : '还没有核验记录';
   $('switch').disabled = !proof?.passed || proof.epoch !== route.epoch;
-  const labels = {proof:'核对水位',switch:'读源换接',reload:'热重载'};
+  const labels = {proof:'核对水位',switch:'读源换接',reload:'热重载',reclaim:'积压回收'};
   $('timeline').replaceChildren(...panel.timeline.map(item => {
     const li = document.createElement('li');
     const label = document.createElement('span');
     const time = document.createElement('time');
-    label.textContent = `${labels[item.kind]} · ${item.details.water ?? item.details.new?.edition ?? '—'}`;
+    const detail = item.kind === 'reclaim'
+      ? `删除 ${item.details.deleted ?? 0} 条 · 安全水位 ${item.details.boundary ?? '—'} · 剩 ${item.details.stream_remaining ?? 0}`
+      : `${labels[item.kind] ?? item.kind} · ${item.details.water ?? item.details.new?.edition ?? '—'}`;
+    label.textContent = detail;
     time.textContent = new Date(item.made_at).toLocaleTimeString('zh-CN', {timeZone:'UTC',hour12:false});
     li.append(label,time);
     return li;

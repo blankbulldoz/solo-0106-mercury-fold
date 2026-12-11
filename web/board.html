@@ -44,6 +44,23 @@
             <button class="quiet">热重载</button>
           </form>
         </section>
+        <section class="operation reclaim" aria-labelledby="reclaim-heading">
+          <h2 id="reclaim-heading">积压回收 · 修订流</h2>
+          <p id="reclaim-scope">Redis 修订消息只在原始账与滚算账两侧身份一致、且已应用到安全水位后才可回收。先预览范围，再确认执行。</p>
+          <div id="reclaim-stats" class="reclaim-stats" hidden>
+            <div><span>安全可删</span><strong id="rc-safe">–</strong></div>
+            <div><span>已发未应用</span><strong id="rc-pending">–</strong></div>
+            <div><span>身份待核</span><strong id="rc-unconfirmed">–</strong></div>
+            <div><span>安全水位</span><strong id="rc-boundary">–</strong></div>
+          </div>
+          <p id="reclaim-progress" class="reclaim-progress"></p>
+          <div class="action-row">
+            <button id="reclaim-preview" class="quiet" type="button">预览可回收范围</button>
+            <button id="reclaim-run" type="button" disabled>确认回收</button>
+          </div>
+          <p id="reclaim-result" class="reclaim-result" role="status" aria-live="polite"></p>
+          <p class="hint">确认后范围冻结：执行前逐条复核两侧身份，预览后新到的消息不在本次范围；暂停时的待处理消息始终保留。同一确认重复执行安全；无法确认进度时不会删除任何消息，页面会给出原因。</p>
+        </section>
         <section class="operation activity"><h2>值班记录</h2><ol id="timeline"></ol></section>
       </aside>
       <section class="traces entry">
