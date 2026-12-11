@@ -37,6 +37,7 @@ def report():
         source = inspect('journal', prefix, at=water)['buckets']
         rollup = inspect('rollup', prefix, at=water)['buckets']
         assert source == rollup and [row['total'] for row in rollup] == ([] if units is None else [units])
+        assert [(row['median'], row['p95']) for row in rollup] == ([] if units is None else [(units, units)])
         comparison[stage] = dict(water=water, buckets=rollup)
     healed = call('/v1/proofs', {'at': end['seq']}, code=201)
     versions = call('/v1/revisions', sample=prefix)['rows']

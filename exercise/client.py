@@ -49,5 +49,5 @@ def catchup(water):
 
 
 def inspect(lane, area=None, **point):
-    return call('/v1/inspect', start=START, end=START + 480, lane=lane,
+    return call('/v1/inspect', start=START, end=START + 60 * 60 * 4, lane=lane,
                 **({'area': area} if area else {}), **point)

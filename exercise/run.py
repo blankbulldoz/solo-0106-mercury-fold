@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from exercise.client import START, call, catchup, edit, inspect, panel
 from exercise.pattern import input_for
-from exercise.witness import p99, tally, windows
+from exercise.witness import p95, p99, tally, windows
 
 
 def writer(prefix, worker, finished):
@@ -44,6 +44,24 @@ def handoff():
             if 'certificate_too_old' not in str(error):
                 raise
     raise RuntimeError('Could not obtain current proof at this load')
+
+
+def quantile_crosscheck(prefix, water):
+    """Read the same water from both lanes and check quantiles near a switch."""
+    lanes, latency = {}, []
+    for lane in ('journal', 'rollup'):
+        for _ in range(6):
+            begin = monotonic()
+            lanes[lane] = inspect(lane, at=water)['buckets']
+            latency.append(round((monotonic() - begin) * 1000, 3))
+    ours = [row for row in lanes['journal'] if row['area'].startswith(prefix)]
+    assert ours and ours == [row for row in lanes['rollup'] if row['area'].startswith(prefix)]
+    for row in ours:
+        assert row['median'] is not None and row['p95'] is not None
+        assert row['median'] <= row['p95']
+    read = p95(latency)
+    assert read <= 250, read
+    return len(ours), read
 
 
 def run(workers):
@@ -99,13 +117,15 @@ def run(workers):
     assert received == {(row['receipt']['seq'], row['body']['token']) for row in confirmed}
     latency = p99(confirmed)
     assert latency <= 350, latency
+    shared, read_ms = quantile_crosscheck(prefix, water)
     return dict(writers=workers, ack=len(confirmed), verified_replays=sum((int(row['body']['sample'].rsplit('-',1)[-1]) * 4 +
                                       row['body']['expect']) % 13 == 0 for row in confirmed),
                 water=water, client_p99_ms=latency, overlap=windows(confirmed, marks),
                 old_read={key:pinned[key] for key in ('lane','water','epoch','edition','query_delay_ms')},
                 new_read={key:visible[key] for key in ('lane','water','epoch','edition','query_delay_ms')},
                 buckets=sides, final_lag=state['source_water'] - state['rollup_water'],
-                first_request_errors=0, duplicate_sequences=0, missing_receipts=0), confirmed, marks
+                first_request_errors=0, duplicate_sequences=0, missing_receipts=0,
+                p95_read_ms=read_ms, quantile_buckets=shared), confirmed, marks
 
 
 if __name__ == '__main__':

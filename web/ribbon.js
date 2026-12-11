@@ -17,11 +17,11 @@ export async function ribbon() {
   for (const row of result.buckets) {
     const date = new Date(row.minute * 1000).toISOString().slice(0,16).replace('T',' ');
     const tr = $('rows').insertRow();
-    for (const value of [date,row.area,row.n,row.total]) tr.insertCell().textContent = value;
+    for (const value of [date,row.area,row.n,row.total,row.median ?? '无值',row.p95 ?? '无值']) tr.insertCell().textContent = value;
     const bar = document.createElement('div');
     bar.className = row.total < 0 ? 'bar negative' : 'bar';
     bar.style.height = `${Math.max(3,Math.abs(row.total) / max * 76)}px`;
-    bar.title = `${date} · ${row.area} · ${row.total}`;
+    bar.title = `${date} · ${row.area} · 合计 ${row.total} · 中位 ${row.median ?? '无值'} · P95 ${row.p95 ?? '无值'}`;
     $('bars').append(bar);
   }
 }

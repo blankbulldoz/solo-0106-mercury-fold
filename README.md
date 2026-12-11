@@ -17,7 +17,15 @@ docker compose run --rm -T --no-deps load python -m exercise.probes
 docker compose run --rm -T --no-deps load python -m exercise.run --writers 8
 ```
 
-第一个命令展示重投、冲突、跨分钟修订、撤回、候选欠账、消费重投和追平后核验。第二个命令从独立负载容器执行并发初次写入、幂等重投、双向换接和热重载。输出确认数、客户端写入 P99、重叠统计、在途读的前后代次、最终双侧桶及不同类别的写入异常。若要保留完整的客户端开始/结束时刻和回执，将本地目录挂到负载容器并传入容器内的 `--trace` 路径。演练产生持久的合成数据，`docker compose down` 保留命名卷。并发演练会暂时修改配置、递增读路代次并换回启动时读源，宜单独运行。
+同一个分钟桶里只有 `n` 和 `total` 相同并不说明分布相同：一侧可能全是小读数，另一侧的正负波动刚好抵消。因此每个桶另附中位数 `median`（p50）和 `p95`，都按单位值升序取第 `ceil(p×n)` 项，重复值各算一项，零值算一项，负值按原顺序参与排序；空桶不返回条目，单值桶两者都等于该值。两个读源在同一水位给出同样的四个数字，核对凭据也比较它们。
+
+```sh
+docker compose run --rm -T --no-deps load python -m exercise.quantiles
+```
+
+该验收脚本在一桶内写入 500 个有效样本和 46 次更正，覆盖同值两条只撤一条、由正改负、零值改正、迁到下一分钟以及整桶撤空；每个检查点都用逐条回执独立复算并在两侧比对同一水位，随后回查较早水位确认原来的分位数与条数仍可复算，最后从修订历史重建同样结果。并发演练会在八路写入期间从原始账切到滚算账再切回，并在同水位核对两侧分位数与单桶读 P95。
+
+`docker compose run` 的第一个命令展示重投、冲突、跨分钟修订、撤回、候选欠账、消费重投和追平后核验。第二个命令从独立负载容器执行并发初次写入、幂等重投、双向换接和热重载。输出确认数、客户端写入 P99、重叠统计、在途读的前后代次、最终双侧桶及不同类别的写入异常。若要保留完整的客户端开始/结束时刻和回执，将本地目录挂到负载容器并传入容器内的 `--trace` 路径。演练产生持久的合成数据，`docker compose down` 保留命名卷。并发演练会暂时修改配置、递增读路代次并换回启动时读源，宜单独运行。演练末尾对同一水位分别直读两侧，核对分位数一致，并报告单桶读与首次写入的时延。
 
 ## JSON 接口
 
@@ -25,7 +33,7 @@ docker compose run --rm -T --no-deps load python -m exercise.run --writers 8
 | --- | --- |
 | `POST /v1/revisions` | `sample`、`token`、`expect`、`area`、UTC Unix 秒 `second` 和有符号 `units`。空单位值表示撤回。成功返回 `seq`、`rev` 和 `replay`。 |
 | `GET /v1/revisions` | 按 `after` 回执线、`limit`（1–200）和可选 `sample` 查修订。 |
-| `GET /v1/buckets` | 整分钟 Unix 秒 `start` 和 `end`，区间最多一天。可传 `area`、固定水位 `at` 或最低水位 `minimum`。 |
+| `GET /v1/buckets` | 整分钟 Unix 秒 `start` 和 `end`，区间最多一天。可传 `area`、固定水位 `at` 或最低水位 `minimum`。每桶返回 `n`、`total`、`median` 和 `p95`。 |
 | `GET /v1/inspect` | 与聚合查询相同的参数，另传 `lane=journal` 或 `lane=rollup` 以直接核验。 |
 | `GET /v1/panel` | 当前路由、设置、两侧水位、最近核验和操作记录。 |
 | `POST /v1/proofs` | 可传 `at`，省略时核对原始账当前水位。返回 `passed`、状态和凭据号。 |
