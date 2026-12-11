@@ -16,6 +16,10 @@ CREATE TABLE settings (
   hold boolean NOT NULL, max_lag integer NOT NULL
 );
 INSERT INTO settings VALUES (true, 'journal', 1, 1, 0, false, 8);
+CREATE TABLE area_routes (
+  area text PRIMARY KEY,
+  lane text NOT NULL CHECK (lane IN ('journal','rollup'))
+);
 CREATE TABLE certificates (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, epoch integer NOT NULL,
   water bigint NOT NULL, passed boolean NOT NULL, details jsonb NOT NULL,

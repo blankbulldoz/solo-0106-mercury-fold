@@ -30,13 +30,19 @@
           <button>查询</button>
         </form>
         <div id="bars" class="bars" aria-hidden="true"></div>
-        <div class="scroll"><table><caption id="waterline">等待读取</caption><thead><tr><th>分钟</th><th>采样区</th><th>有效样本</th><th>单位合计</th></tr></thead><tbody id="rows"></tbody></table></div>
+        <div class="scroll"><table><caption id="waterline">等待读取</caption><thead><tr><th>分钟</th><th>采样区</th><th>有效样本</th><th>单位合计</th><th>读路</th></tr></thead><tbody id="rows"></tbody></table></div>
       </section>
       <aside>
         <section class="operation" aria-labelledby="handoff-heading">
           <h2 id="handoff-heading">读源交接</h2>
           <p id="proof">还没有核验记录</p>
-          <div class="action-row"><button id="prove">核对共同水位</button><button class="quiet" id="switch" disabled>换接读源</button></div>
+          <div class="action-row"><button id="prove">核对共同水位</button><button class="quiet" id="switch" disabled>换接默认读源</button></div>
+          <form id="area-switch" class="reload">
+            <label>按区换接 · 采样区 <input name="area" placeholder="指定采样区" maxlength="72" required></label>
+            <label>目标读路 <select name="lane"><option value="rollup">滚算账</option><option value="journal">原始账</option></select></label>
+            <button class="quiet" id="area-apply" disabled>换接该区</button>
+          </form>
+          <p id="area-routes" class="routes">各区分派 —</p>
           <form id="reload" class="reload">
             <label>读请求调试延时（毫秒） <input type="number" name="query_delay_ms" min="0" max="500" required></label>
             <label>核验允许落后（条） <input type="number" name="max_lag" min="0" max="32" required></label>

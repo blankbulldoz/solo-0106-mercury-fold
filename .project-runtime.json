@@ -60,6 +60,10 @@
       "command": "docker compose run --rm -T --no-deps load python -m exercise.run"
     },
     {
+      "workflow_id": "pilot",
+      "command": "docker compose run --rm -T --no-deps load python -m exercise.pilot --writers 8"
+    },
+    {
       "workflow_id": "reload",
       "command": "docker compose run --rm -T --no-deps load python -m exercise.run"
     },

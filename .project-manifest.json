@@ -427,6 +427,28 @@
       "verification": "docker compose run --rm -T --no-deps load python -m exercise.run"
     },
     {
+      "id": "pilot",
+      "name": "按区试放与整份水位",
+      "entry": "POST /v1/route",
+      "module_ids": [
+        "wire",
+        "read",
+        "proof",
+        "control",
+        "exercise",
+        "persist",
+        "console"
+      ],
+      "steps": [
+        "从 POST /v1/route 进入并只指定一个采样区换到滚算账",
+        "其余区继续读原始账；滞后期间跨区报表在同一水位整份给出或整体暂不可用",
+        "只回撤试放区，已受理的慢查仍按接单时的读源与水位执行"
+      ],
+      "success": "试放区单独换接与回撤，跨区报表不混水位，追平后各区读路可辨识",
+      "failure": "跨区报表在同一响应中混入不同水位，或回撤非法移动其他区",
+      "verification": "docker compose run --rm -T --no-deps load python -m exercise.pilot --writers 8"
+    },
+    {
       "id": "reload",
       "name": "热重载读设置",
       "entry": "POST /v1/reload",

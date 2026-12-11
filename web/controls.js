@@ -17,6 +17,11 @@ export async function refreshPanel() {
   const proof = panel.last_proof;
   $('proof').textContent = proof ? `水位 ${proof.water} · ${proof.passed ? '两侧一致' : proof.details.status === 'pending' ? '候选尚未到线' : '发现差异'} · 核验 #${proof.id}` : '还没有核验记录';
   $('switch').disabled = !proof?.passed || proof.epoch !== route.epoch;
+  $('area-apply').disabled = $('switch').disabled;
+  const routes = Object.entries(route.areas || {});
+  $('area-routes').textContent = routes.length
+    ? `各区分派 ${routes.map(([area, lane]) => `${area}→${lanes[lane]}`).join(' · ')}（其余 ${lanes[route.lane]}）`
+    : `各区分派 全部 ${lanes[route.lane]}`;
   const labels = {proof:'核对水位',switch:'读源换接',reload:'热重载'};
   $('timeline').replaceChildren(...panel.timeline.map(item => {
     const li = document.createElement('li');
@@ -37,9 +42,19 @@ export async function bindControls(run) {
   $('switch').onclick = () => run(async () => {
     const lane = panel.route.lane === 'journal' ? 'rollup' : 'journal';
     await api('/v1/route',{lane,epoch:panel.route.epoch,certificate:panel.last_proof.id});
-    notice(`读源已换接至${lanes[lane]}`);
+    notice(`默认读源已换接至${lanes[lane]}`);
     await refreshPanel();
   });
+  $('area-switch').onsubmit = event => {
+    event.preventDefault();
+    run(async () => {
+      const entry = event.target.elements;
+      const area = entry.area.value.trim();
+      await api('/v1/route',{area,lane:entry.lane.value,epoch:panel.route.epoch,certificate:panel.last_proof.id});
+      notice(`${area} 已换接至${lanes[entry.lane.value]}`);
+      await refreshPanel();
+    });
+  };
   $('reload').onsubmit = event => {
     event.preventDefault();
     run(async () => {

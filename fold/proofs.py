@@ -36,6 +36,7 @@ def compare(stores, at=None):
             details.update(source_receipts=a_digest, rollup_receipts=b_digest,
                            source_buckets=left, rollup_buckets=right,
                            source_count=len(a), rollup_count=len(b),
+                           areas=sorted({row['area'] for row in a}),
                            status='match' if same else 'different')
         else:
             details['status'] = 'pending'

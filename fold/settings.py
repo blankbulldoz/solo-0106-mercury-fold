@@ -1,11 +1,48 @@
+import threading
+
 from fold.errors import Reject
 from fold.operator_log import log
+from fold.routing import ensure
 from fold.validation import integer
+
+_lock = threading.Lock()
+_ready = False
+
+
+def prepare(db):
+    """Create the per-area policy table once per process so a volume made
+    before it existed keeps working."""
+    global _ready
+    if _ready:
+        return
+    with _lock:
+        if not _ready:
+            ensure(db)
+            _ready = True
+
+
+def snapshot(db):
+    """Read the route and every area assignment from one statement.
+
+    A read must not see a settings reload and an area switch as two different
+    generations, so the whole decision comes from this single row.
+    """
+    prepare(db)
+    row = db.execute('''SELECT lane, epoch, edition, query_delay_ms, hold, max_lag,
+                               COALESCE((SELECT jsonb_object_agg(area, lane) FROM area_routes),
+                                        '{}'::jsonb) AS areas
+                        FROM settings''').fetchone()
+    return dict(row)
+
+
+def locked(db):
+    prepare(db)
+    db.execute('SELECT 1 FROM settings FOR UPDATE').fetchone()
+    return snapshot(db)
 
 
 def settings(db, lock=False):
-    sql = 'SELECT lane, epoch, edition, query_delay_ms, hold, max_lag FROM settings'
-    return db.execute(sql + (' FOR UPDATE' if lock else '')).fetchone()
+    return locked(db) if lock else snapshot(db)
 
 
 def reload(db, body):
